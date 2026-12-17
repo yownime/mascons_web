@@ -11,7 +11,7 @@ const TEST_TITLES: Record<string, string> = {
   cfit: 'CFIT (Culture Fair Intelligence Test)',
   tiu: 'TIU (Tes Inteligensi Umum)',
   bakum: 'BAKUM (Bakat Umum)',
-  epps: 'TEST EPPS',
+  epps: 'TEST EPPS (Tes Kepribadian)',
   minat_jabatan: 'Test Minat Jabatan',
   kraepelin: 'Kraepelin Test',
   lee_thorpee: 'Lee Thorpee (Minat Jabatan)',

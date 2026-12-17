@@ -11,7 +11,7 @@ const TEST_INFO: Record<string, { title: string; category: string; icon: React.F
   cfit_skala3: { title: 'CFIT Skala 3', category: 'Tes IQ (Test 5–8)', icon: Brain, color: '#6366f1', gradient: 'linear-gradient(135deg, rgba(99,102,241,0.1), rgba(99,102,241,0.03))' },
   tiu: { title: 'TIU', category: 'Tes IQ', icon: Lightbulb, color: '#f59e0b', gradient: 'linear-gradient(135deg, rgba(245,158,11,0.1), rgba(245,158,11,0.03))' },
   bakum: { title: 'BAKUM', category: 'Tes Bakat', icon: Activity, color: '#ef4444', gradient: 'linear-gradient(135deg, rgba(239,68,68,0.1), rgba(239,68,68,0.03))' },
-  epps: { title: 'EPPS', category: 'Tes Minat', icon: Users, color: '#8b5cf6', gradient: 'linear-gradient(135deg, rgba(139,92,246,0.1), rgba(139,92,246,0.03))' },
+  epps: { title: 'EPPS', category: 'Tes Kepribadian', icon: Users, color: '#8b5cf6', gradient: 'linear-gradient(135deg, rgba(139,92,246,0.1), rgba(139,92,246,0.03))' },
   minat_jabatan: { title: 'Minat Jabatan', category: 'Tes Minat', icon: Network, color: '#0ea5e9', gradient: 'linear-gradient(135deg, rgba(14,165,233,0.1), rgba(14,165,233,0.03))' },
 };
 

@@ -46,7 +46,7 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
   // Helper to map category enum/string to proper readable name
   const getCategoryName = (cat: string) => {
     const c = cat.toUpperCase();
-    if (c === 'EPPS') return 'Tes EPPS (Edwards Personal Preference Schedule)';
+    if (c === 'EPPS') return 'Tes Kepribadian EPPS (Edwards Personal Preference Schedule)';
     if (c === 'CFIT' || c === 'CFIT_SKALA2' || c === 'CFIT_SKALA3') return 'Tes CFIT (Culture Fair Intelligence Test)';
     if (c === 'CPM') return 'Tes CPM (Coloured Progressive Matrices)';
     if (c === 'BAKUM') return 'Tes BAKUM (Bakat Umum)';

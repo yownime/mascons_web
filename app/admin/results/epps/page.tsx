@@ -102,7 +102,7 @@ export default async function EppsRecapPage() {
             </h2>
           </div>
           <p className="text-sm" style={{ color: '#64748b' }}>
-            Lihat semua hasil tes EPPS dan ekspor ke Excel (Format TO 1).
+            Lihat semua hasil tes kepribadian EPPS dan ekspor ke Excel (Format TO 1).
           </p>
         </div>
         

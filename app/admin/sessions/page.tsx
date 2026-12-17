@@ -84,8 +84,8 @@ export default async function SessionsPage() {
             <option value="cfit_skala3">CFIT Skala 3 (Test 5–8)</option>
             <option value="tiu">TIU / Inteligensi Umum</option>
             <option value="bakum">BAKUM (Bakat)</option>
-            <option value="epps">EPPS (Minat)</option>
-            <option value="minat_jabatan">Minat Jabatan</option>
+            <option value="epps">EPPS (Kepribadian)</option>
+            <option value="minat_jabatan">Minat Jabatan (Minat)</option>
             <option value="kraepelin">Kraepelin</option>
           </select>
           <PendingButton 
