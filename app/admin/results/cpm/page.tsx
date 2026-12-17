@@ -1,12 +1,15 @@
 import React from 'react';
 import { db } from '@/app/lib/db';
 import { testResults, testParticipants, users } from '@/db/schema';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import CpmRecapView from '@/components/admin/CpmRecapView';
+import { getActiveSessionIdOnly } from '@/app/lib/workspace';
 
 export default async function CpmRecapPage() {
+  const activeSessionId = await getActiveSessionIdOnly();
+
   const results = await db
     .select({
       id: testResults.id,
@@ -18,7 +21,14 @@ export default async function CpmRecapPage() {
     .from(testResults)
     .innerJoin(testParticipants, eq(testResults.participantId, testParticipants.id))
     .innerJoin(users, eq(testParticipants.userId, users.id))
-    .where(inArray(testResults.category, ['CPM', 'cpm']))
+    .where(
+      activeSessionId
+        ? and(
+            inArray(testResults.category, ['CPM', 'cpm']),
+            eq(testParticipants.sessionId, activeSessionId)
+          )
+        : inArray(testResults.category, ['CPM', 'cpm'])
+    )
     .orderBy(desc(testResults.createdAt));
 
   const processedData = results.map((result) => {

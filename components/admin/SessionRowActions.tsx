@@ -1,8 +1,13 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Copy, Check, Power, Trash2, Loader2 } from 'lucide-react';
-import { toggleSessionStatus, deleteSession } from '@/app/admin/sessions/actions';
+import { Copy, Check, Power, Trash2, Loader2, FolderOpen } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import {
+  toggleSessionStatus,
+  deleteSession,
+  setActiveWorkspaceSession,
+} from '@/app/admin/sessions/actions';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 
 interface SessionRowActionsProps {
@@ -10,6 +15,7 @@ interface SessionRowActionsProps {
   sessionTitle: string;
   accessCode: string;
   isActive: boolean;
+  isCurrentWorkspace?: boolean;
 }
 
 export default function SessionRowActions({
@@ -17,13 +23,24 @@ export default function SessionRowActions({
   sessionTitle,
   accessCode,
   isActive,
+  isCurrentWorkspace = false,
 }: SessionRowActionsProps) {
+  const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isToggling, startToggleTransition] = useTransition();
   const [isDeleting, startDeleteTransition] = useTransition();
+  const [isEntering, startEnterTransition] = useTransition();
 
-  const isBusy = isToggling || isDeleting;
+  const isBusy = isToggling || isDeleting || isEntering;
+
+  function handleOpenWorkspace() {
+    startEnterTransition(async () => {
+      await setActiveWorkspaceSession(sessionId);
+      router.push('/admin/results');
+      router.refresh();
+    });
+  }
 
   async function handleCopy() {
     try {
@@ -51,6 +68,25 @@ export default function SessionRowActions({
   return (
     <>
       <div className="flex items-center justify-end gap-1.5">
+        <button
+          type="button"
+          onClick={handleOpenWorkspace}
+          disabled={isBusy}
+          title="Buka Workspace Sesi Ini (Partisipan, Hasil, Decision Matrix)"
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 cursor-pointer disabled:opacity-60 ${
+            isCurrentWorkspace
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200/80'
+          }`}
+        >
+          {isEntering ? (
+            <Loader2 size={13} className="animate-spin" />
+          ) : (
+            <FolderOpen size={13} />
+          )}
+          <span>{isCurrentWorkspace ? 'Aktif' : 'Workspace'}</span>
+        </button>
+
         <button
           type="button"
           onClick={handleCopy}

@@ -1,9 +1,11 @@
 import React from 'react';
 import { db } from '@/app/lib/db';
-import { testResults, testParticipants, testSessions } from '@/db/schema';
-import { eq, sql } from 'drizzle-orm';
+import { testResults, testParticipants } from '@/db/schema';
+import { eq } from 'drizzle-orm';
 import Link from 'next/link';
 import { Brain, Users, Lightbulb, Activity, Target, Network, ArrowUpRight, BarChart3 } from 'lucide-react';
+import { getActiveWorkspaceSession } from '@/app/lib/workspace';
+import { normalizeTestCode, resolveSessionTests } from '@/app/lib/sessionPackages';
 
 const TEST_INFO: Record<string, { title: string; category: string; icon: React.FC<any>; color: string; gradient: string }> = {
   cpm: { title: 'CPM', category: 'Tes IQ', icon: Target, color: '#10b981', gradient: 'linear-gradient(135deg, rgba(16,185,129,0.1), rgba(16,185,129,0.03))' },
@@ -16,23 +18,34 @@ const TEST_INFO: Record<string, { title: string; category: string; icon: React.F
 };
 
 export default async function ResultsPage() {
-  // Aggregate result counts per testType
-  const stats = await db
-    .select({
-      testType: testSessions.testType,
-      count: sql<number>`count(${testResults.id})`.mapWith(Number),
-    })
-    .from(testResults)
-    .innerJoin(testParticipants, eq(testResults.participantId, testParticipants.id))
-    .innerJoin(testSessions, eq(testParticipants.sessionId, testSessions.id))
-    .groupBy(testSessions.testType);
+  const { activeSessionId, activeSession } = await getActiveWorkspaceSession();
 
-  const countMap = stats.reduce((acc, curr) => {
-    acc[curr.testType] = curr.count;
-    return acc;
-  }, {} as Record<string, number>);
+  const rows = activeSessionId
+    ? await db
+        .select({
+          category: testResults.category,
+        })
+        .from(testResults)
+        .innerJoin(testParticipants, eq(testResults.participantId, testParticipants.id))
+        .where(eq(testParticipants.sessionId, activeSessionId))
+    : await db
+        .select({
+          category: testResults.category,
+        })
+        .from(testResults);
 
-  const totalResults = Object.values(countMap).reduce((a, b) => a + b, 0);
+  const countMap: Record<string, number> = {};
+  for (const r of rows) {
+    const code = normalizeTestCode(r.category);
+    countMap[code] = (countMap[code] || 0) + 1;
+  }
+
+  const totalResults = rows.length;
+
+  const allowedInWorkspace = activeSession ? new Set(resolveSessionTests(activeSession)) : null;
+  const visibleEntries = Object.entries(TEST_INFO).filter(
+    ([key]) => !allowedInWorkspace || allowedInWorkspace.has(key)
+  );
 
   return (
     <div className="space-y-6">
@@ -40,10 +53,13 @@ export default async function ResultsPage() {
       <div className="flex items-end justify-between">
         <div>
           <h2 className="text-2xl font-extrabold tracking-tight" style={{ color: '#0a1628' }}>
-            Hasil Tes
+            Hasil Tes {activeSession ? `· ${activeSession.title}` : ''}
           </h2>
           <p className="text-sm mt-1" style={{ color: '#64748b' }}>
-            Pilih kategori tes untuk melihat rekapan hasil. Total <strong style={{ color: '#2563eb' }}>{totalResults}</strong> hasil tes tersedia.
+            {activeSession
+              ? `Menampilkan hasil tes khusus sesi "${activeSession.title}". Total `
+              : 'Pilih kategori tes untuk melihat rekapan hasil. Total '}
+            <strong style={{ color: '#2563eb' }}>{totalResults}</strong> hasil tes tersedia.
           </p>
         </div>
         <div
@@ -61,7 +77,7 @@ export default async function ResultsPage() {
 
       {/* Test Category Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {Object.entries(TEST_INFO).map(([key, info]) => {
+        {visibleEntries.map(([key, info]) => {
           const Icon = info.icon;
           const count = countMap[key] || 0;
 
@@ -76,7 +92,6 @@ export default async function ResultsPage() {
                 boxShadow: '0 2px 20px rgba(29,78,216,0.04)',
               }}
             >
-              {/* Hover gradient overlay */}
               <div
                 className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"
                 style={{ background: info.gradient }}

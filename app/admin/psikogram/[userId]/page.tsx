@@ -1,7 +1,8 @@
 import React from 'react';
 import { db } from '@/app/lib/db';
 import { testResults, testParticipants, users } from '@/db/schema';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
+import { getActiveSessionIdOnly } from '@/app/lib/workspace';
 import PsikogramViewer from '@/components/admin/PsikogramViewer';
 import { matchCareerAndMajors } from '@/app/lib/careerMatching';
 import { StudentDecisionData } from '@/components/admin/DecisionMatrixView';
@@ -32,7 +33,9 @@ export default async function StudentPsikogramPage({
     return notFound();
   }
 
-  // 2. Fetch all test results belonging to this user
+  const activeSessionId = await getActiveSessionIdOnly();
+
+  // 2. Fetch test results belonging to this user (scoped to active workspace session if selected)
   const results = await db
     .select({
       resultId: testResults.id,
@@ -45,7 +48,11 @@ export default async function StudentPsikogramPage({
     })
     .from(testResults)
     .innerJoin(testParticipants, eq(testResults.participantId, testParticipants.id))
-    .where(eq(testParticipants.userId, userId))
+    .where(
+      activeSessionId
+        ? and(eq(testParticipants.userId, userId), eq(testParticipants.sessionId, activeSessionId))
+        : eq(testParticipants.userId, userId)
+    )
     .orderBy(desc(testResults.createdAt));
 
   // 3. Assemble student decision data

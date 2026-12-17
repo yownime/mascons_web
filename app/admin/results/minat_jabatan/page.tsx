@@ -1,12 +1,15 @@
 import React from 'react';
 import { db } from '@/app/lib/db';
 import { testResults, testParticipants, users } from '@/db/schema';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import ExportExcelButton from '@/components/admin/ExportExcelButton';
 import { ArrowLeft, FileDown } from 'lucide-react';
 import Link from 'next/link';
+import { getActiveSessionIdOnly } from '@/app/lib/workspace';
 
 export default async function MinatJabatanRecapPage() {
+  const activeSessionId = await getActiveSessionIdOnly();
+
   const results = await db
     .select({
       id: testResults.id,
@@ -18,7 +21,14 @@ export default async function MinatJabatanRecapPage() {
     .from(testResults)
     .innerJoin(testParticipants, eq(testResults.participantId, testParticipants.id))
     .innerJoin(users, eq(testParticipants.userId, users.id))
-    .where(inArray(testResults.category, ['MINAT_JABATAN', 'minat_jabatan']))
+    .where(
+      activeSessionId
+        ? and(
+            inArray(testResults.category, ['MINAT_JABATAN', 'minat_jabatan']),
+            eq(testParticipants.sessionId, activeSessionId)
+          )
+        : inArray(testResults.category, ['MINAT_JABATAN', 'minat_jabatan'])
+    )
     .orderBy(desc(testResults.createdAt));
 
   // Process data for the table and export

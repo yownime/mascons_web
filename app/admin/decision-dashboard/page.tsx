@@ -9,11 +9,14 @@ import {
   extractEppsConsistencyScore,
   extractEppsRawScores,
 } from '@/app/lib/norma/eppsNorma';
+import { getActiveWorkspaceSession } from '@/app/lib/workspace';
 import { Compass, Sparkles } from 'lucide-react';
 
 export default async function DecisionDashboardPage() {
-  // Query all results with participant and user data
-  const rawResults = await db
+  const { activeSessionId, activeSession } = await getActiveWorkspaceSession();
+
+  // Query results scoped to active workspace session if selected
+  const baseQuery = db
     .select({
       resultId: testResults.id,
       category: testResults.category,
@@ -28,8 +31,13 @@ export default async function DecisionDashboardPage() {
     })
     .from(testResults)
     .innerJoin(testParticipants, eq(testResults.participantId, testParticipants.id))
-    .innerJoin(users, eq(testParticipants.userId, users.id))
-    .orderBy(desc(testResults.createdAt));
+    .innerJoin(users, eq(testParticipants.userId, users.id));
+
+  const rawResults = activeSessionId
+    ? await baseQuery
+        .where(eq(testParticipants.sessionId, activeSessionId))
+        .orderBy(desc(testResults.createdAt))
+    : await baseQuery.orderBy(desc(testResults.createdAt));
 
   // Group by userId
   const studentMap = new Map<string, StudentDecisionData>();
@@ -62,8 +70,8 @@ export default async function DecisionDashboardPage() {
       current.chronologicalAge = personalData.chronologicalAge;
     }
 
-    // 1. CFIT
-    if (cat.includes('CFIT')) {
+    // 1. CFIT (latest result first)
+    if (cat.includes('CFIT') && !current.cfit) {
       let rawScore = 0;
       if (reportData.totalRawScore !== undefined) {
         rawScore = Number(reportData.totalRawScore) || 0;
@@ -91,8 +99,8 @@ export default async function DecisionDashboardPage() {
       };
     }
 
-    // 2. EPPS
-    if (cat === 'EPPS') {
+    // 2. EPPS (latest result first)
+    if (cat === 'EPPS' && !current.epps) {
       const rawMap = extractEppsRawScores(reportData);
       const consistency = extractEppsConsistencyScore(reportData);
       const evaluation = evaluateEppsProfile(rawMap, consistency);
@@ -106,8 +114,8 @@ export default async function DecisionDashboardPage() {
       };
     }
 
-    // 3. BAKUM
-    if (cat === 'BAKUM') {
+    // 3. BAKUM (latest result first)
+    if (cat === 'BAKUM' && !current.bakum) {
       let totalRaw = 0;
       const subtestScores: { name: string; pct: number }[] = [];
 
@@ -144,8 +152,8 @@ export default async function DecisionDashboardPage() {
       };
     }
 
-    // 4. MINAT JABATAN
-    if (cat.includes('MINAT')) {
+    // 4. MINAT JABATAN (latest result first)
+    if (cat.includes('MINAT') && !current.minat) {
       const bScores = reportData?.bagian_1?.result?.bidangMinatScore || {};
       const match = matchCareerAndMajors(bScores);
 
@@ -157,15 +165,15 @@ export default async function DecisionDashboardPage() {
       };
     }
 
-    // 5. CPM & TIU
-    if (cat === 'CPM') {
+    // 5. CPM & TIU (latest result first)
+    if (cat === 'CPM' && !current.cpm) {
       current.cpm = {
-        score: reportData?.score?.correct || reportData?.totalScore || 0,
+        score: reportData?.correctCount ?? reportData?.score?.correct ?? reportData?.totalScore ?? 0,
         resultId: row.resultId,
       };
     }
 
-    if (cat === 'TIU' || cat === 'INTELIGENSI_UMUM') {
+    if ((cat === 'TIU' || cat === 'INTELIGENSI_UMUM') && !current.tiu) {
       current.tiu = {
         score: reportData?.score?.correct || reportData?.totalScore || 0,
         resultId: row.resultId,
@@ -185,14 +193,16 @@ export default async function DecisionDashboardPage() {
               <Compass size={18} />
             </span>
             <h2 className="text-2xl font-black tracking-tight text-slate-900">
-              Decision Dashboard
+              Decision Dashboard {activeSession ? `· ${activeSession.title}` : ''}
             </h2>
             <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-2xs">
-              Sistem Ringkasan Mascons
+              {activeSession ? `Workspace ${activeSession.accessCode}` : 'Semua Sesi'}
             </span>
           </div>
           <p className="text-sm text-slate-500">
-            Pusat sintesis keputusan & bimbingan karir: Matriks silang Kognitif, Bakat, Karakter, dan Minat per siswa.
+            {activeSession
+              ? `Menampilkan matriks keputusan khusus sesi "${activeSession.title}" (${activeSession.accessCode}).`
+              : 'Pusat sintesis keputusan & bimbingan karir: Matriks silang Kognitif, Bakat, Karakter, dan Minat per siswa.'}
           </p>
         </div>
       </div>

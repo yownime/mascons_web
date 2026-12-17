@@ -1,10 +1,11 @@
 import React from 'react';
 import { db } from '@/app/lib/db';
 import { testResults, testParticipants, users } from '@/db/schema';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import ExportExcelButton from '@/components/admin/ExportExcelButton';
 import { ArrowLeft, FileDown, Users } from 'lucide-react';
 import Link from 'next/link';
+import { getActiveSessionIdOnly } from '@/app/lib/workspace';
 import {
   EPPS_DIMENSION_ORDER,
   EPPS_PRIORITY_DISPLAY_ORDER,
@@ -15,6 +16,8 @@ import {
 } from '@/app/lib/norma/eppsNorma';
 
 export default async function EppsRecapPage() {
+  const activeSessionId = await getActiveSessionIdOnly();
+
   const results = await db
     .select({
       id: testResults.id,
@@ -26,7 +29,14 @@ export default async function EppsRecapPage() {
     .from(testResults)
     .innerJoin(testParticipants, eq(testResults.participantId, testParticipants.id))
     .innerJoin(users, eq(testParticipants.userId, users.id))
-    .where(inArray(testResults.category, ['EPPS', 'epps']))
+    .where(
+      activeSessionId
+        ? and(
+            inArray(testResults.category, ['EPPS', 'epps']),
+            eq(testParticipants.sessionId, activeSessionId)
+          )
+        : inArray(testResults.category, ['EPPS', 'epps'])
+    )
     .orderBy(desc(testResults.createdAt));
 
   const processedData = results.map((result) => {

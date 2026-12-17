@@ -1,12 +1,15 @@
 import React from 'react';
 import { db } from '@/app/lib/db';
 import { testResults, testParticipants, users } from '@/db/schema';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import ExportExcelButton from '@/components/admin/ExportExcelButton';
 import { ArrowLeft, FileDown } from 'lucide-react';
 import Link from 'next/link';
+import { getActiveSessionIdOnly } from '@/app/lib/workspace';
 
 export default async function BakumRecapPage() {
+  const activeSessionId = await getActiveSessionIdOnly();
+
   const results = await db
     .select({
       id: testResults.id,
@@ -18,7 +21,14 @@ export default async function BakumRecapPage() {
     .from(testResults)
     .innerJoin(testParticipants, eq(testResults.participantId, testParticipants.id))
     .innerJoin(users, eq(testParticipants.userId, users.id))
-    .where(inArray(testResults.category, ['BAKUM', 'bakum']))
+    .where(
+      activeSessionId
+        ? and(
+            inArray(testResults.category, ['BAKUM', 'bakum']),
+            eq(testParticipants.sessionId, activeSessionId)
+          )
+        : inArray(testResults.category, ['BAKUM', 'bakum'])
+    )
     .orderBy(desc(testResults.createdAt));
 
   // Process data for the table and export

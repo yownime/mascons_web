@@ -7,6 +7,9 @@ import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import AdminSidebarNav from '@/components/admin/AdminSidebarNav';
 import LogoutButton from '@/components/admin/LogoutButton';
+import WorkspaceSwitcher from '@/components/admin/WorkspaceSwitcher';
+import { getActiveWorkspaceSession } from '@/app/lib/workspace';
+import { getPackageLabel, resolveSessionTests, TEST_LABEL_MAP } from '@/app/lib/sessionPackages';
 
 export default async function AdminLayout({
   children,
@@ -27,6 +30,8 @@ export default async function AdminLayout({
     // If not an admin, redirect them out
     redirect('/login?error=unauthorized');
   }
+
+  const { allSessions, activeSession, activeSessionId } = await getActiveWorkspaceSession();
 
   return (
     <div className="flex h-screen" style={{ background: '#f0f4ff' }}>
@@ -110,7 +115,7 @@ export default async function AdminLayout({
       <main className="flex-1 overflow-y-auto">
         {/* Top Header Bar */}
         <header
-          className="h-[72px] flex items-center justify-between px-8 sticky top-0 z-40"
+          className="h-[72px] flex items-center justify-between px-8 sticky top-0 z-40 gap-4"
           style={{
             background: 'rgba(240,244,255,0.85)',
             backdropFilter: 'blur(20px)',
@@ -119,13 +124,24 @@ export default async function AdminLayout({
             boxShadow: '0 1px 20px rgba(29,78,216,0.04)',
           }}
         >
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 min-w-0">
             <h1
-              className="text-xl font-bold tracking-tight"
+              className="text-xl font-bold tracking-tight hidden sm:block"
               style={{ color: '#0a1628' }}
             >
               Dashboard
             </h1>
+            <WorkspaceSwitcher
+              sessions={allSessions.map((s) => ({
+                id: s.id,
+                title: s.title,
+                accessCode: s.accessCode,
+                packageType: s.packageType,
+                testType: s.testType,
+                isActive: s.isActive,
+              }))}
+              activeSessionId={activeSessionId}
+            />
           </div>
 
           <div className="flex items-center gap-3">
@@ -150,7 +166,41 @@ export default async function AdminLayout({
         </header>
 
         {/* Page Content */}
-        <div className="p-8">
+        <div className="p-8 space-y-6">
+          {activeSession && (
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl text-xs"
+              style={{
+                background: 'linear-gradient(135deg, rgba(29,78,216,0.08), rgba(14,165,233,0.06))',
+                border: '1px solid rgba(29,78,216,0.16)',
+              }}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2 py-0.5 rounded-md bg-blue-600 text-white font-extrabold text-[10px] uppercase tracking-wider">
+                  Workspace Aktif
+                </span>
+                <span className="font-extrabold text-slate-900 text-sm">
+                  {activeSession.title}
+                </span>
+                <code className="px-2 py-0.5 rounded bg-white text-blue-700 font-mono font-bold border border-blue-100">
+                  {activeSession.accessCode}
+                </code>
+                <span className="text-slate-600 font-semibold">
+                  · {getPackageLabel(activeSession.packageType, activeSession.testType)}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {resolveSessionTests(activeSession).map((code) => (
+                  <span
+                    key={code}
+                    className="px-2 py-0.5 rounded-md bg-white/90 text-slate-700 font-semibold text-[11px] border border-blue-100"
+                  >
+                    {TEST_LABEL_MAP[code]?.split(' (')[0] || code.toUpperCase()}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           {children}
         </div>
       </main>

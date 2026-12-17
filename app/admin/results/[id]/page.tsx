@@ -51,7 +51,9 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
   const getCategoryName = (cat: string) => {
     const c = cat.toUpperCase();
     if (c === 'EPPS') return 'Tes Kepribadian EPPS (Edwards Personal Preference Schedule)';
-    if (c === 'CFIT' || c === 'CFIT_SKALA2' || c === 'CFIT_SKALA3') return 'Tes CFIT (Culture Fair Intelligence Test)';
+    if (c === 'CFIT_SKALA2') return 'Tes CFIT Skala 2 (Test 1–4)';
+    if (c === 'CFIT_SKALA3') return 'Tes CFIT Skala 3 (Test 5–8)';
+    if (c === 'CFIT') return 'Tes CFIT (Culture Fair Intelligence Test)';
     if (c === 'CPM') return 'Tes CPM (Coloured Progressive Matrices)';
     if (c === 'BAKUM') return 'Tes BAKUM (Bakat Umum)';
     if (c === 'TIU') return 'Tes TIU (Tes Inteligensi Umum)';

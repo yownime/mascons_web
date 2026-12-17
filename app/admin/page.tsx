@@ -2,7 +2,8 @@ import React from 'react';
 import Link from 'next/link';
 import { db } from '@/app/lib/db';
 import { testSessions, testParticipants, testResults } from '@/db/schema';
-import { count, eq, desc } from 'drizzle-orm';
+import { and, count, eq, desc } from 'drizzle-orm';
+import { getActiveWorkspaceSession } from '@/app/lib/workspace';
 import { 
   Users, 
   Activity, 
@@ -19,13 +20,42 @@ import {
 } from 'lucide-react';
 
 export default async function AdminDashboard() {
-  // Fetch stats
-  const [sessionsCount] = await db.select({ value: count() }).from(testSessions);
-  const [participantsCount] = await db.select({ value: count() }).from(testParticipants);
-  const [completedCount] = await db.select({ value: count() })
-    .from(testParticipants)
-    .where(eq(testParticipants.status, 'completed'));
-  const [resultsCount] = await db.select({ value: count() }).from(testResults);
+  const { activeSessionId, activeSession } = await getActiveWorkspaceSession();
+
+  // Fetch stats scoped to active workspace session if selected
+  const [sessionsCount] = activeSessionId
+    ? [{ value: 1 }]
+    : await db.select({ value: count() }).from(testSessions);
+
+  const [participantsCount] = activeSessionId
+    ? await db
+        .select({ value: count() })
+        .from(testParticipants)
+        .where(eq(testParticipants.sessionId, activeSessionId))
+    : await db.select({ value: count() }).from(testParticipants);
+
+  const [completedCount] = activeSessionId
+    ? await db
+        .select({ value: count() })
+        .from(testParticipants)
+        .where(
+          and(
+            eq(testParticipants.sessionId, activeSessionId),
+            eq(testParticipants.status, 'completed')
+          )
+        )
+    : await db
+        .select({ value: count() })
+        .from(testParticipants)
+        .where(eq(testParticipants.status, 'completed'));
+
+  const [resultsCount] = activeSessionId
+    ? await db
+        .select({ value: count() })
+        .from(testResults)
+        .innerJoin(testParticipants, eq(testResults.participantId, testParticipants.id))
+        .where(eq(testParticipants.sessionId, activeSessionId))
+    : await db.select({ value: count() }).from(testResults);
 
   // Calculate completion rate
   const completionRate = participantsCount.value > 0 
@@ -33,10 +63,12 @@ export default async function AdminDashboard() {
     : 0;
 
   // Recent sessions
-  const recentSessions = await db.query.testSessions.findMany({
-    orderBy: [desc(testSessions.createdAt)],
-    limit: 5,
-  });
+  const recentSessions = activeSession
+    ? [activeSession]
+    : await db.query.testSessions.findMany({
+        orderBy: [desc(testSessions.createdAt)],
+        limit: 5,
+      });
 
   return (
     <div className="space-y-8">

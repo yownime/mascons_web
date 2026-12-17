@@ -5,6 +5,7 @@ import { testResults, testParticipants, users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { renderToStream } from '@react-pdf/renderer';
 import { createClient } from '@/app/lib/supabase';
+import { normalizeTestCode } from '@/app/lib/sessionPackages';
 
 // Import all report templates
 import { CFITReport } from '@/app/lib/reports/cfit';
@@ -30,8 +31,8 @@ export async function GET(
   }
 
   try {
-    // 2. Fetch Result Data
-    const fullData = await db
+    // 2. Fetch Result Data matching the requested category for this participant (bundle-safe)
+    const rows = await db
       .select({
         result: testResults,
         user: users,
@@ -39,15 +40,20 @@ export async function GET(
       .from(testResults)
       .innerJoin(testParticipants, eq(testResults.participantId, testParticipants.id))
       .innerJoin(users, eq(testParticipants.userId, users.id))
-      .where(eq(testResults.participantId, parseInt(id)))
-      .then(res => res[0]);
+      .where(eq(testResults.participantId, parseInt(id)));
+
+    const rawCat = category.toLowerCase();
+    const normalizedRequested = normalizeTestCode(rawCat);
+    const fullData =
+      rawCat === 'all'
+        ? rows[0]
+        : rows.find((r) => normalizeTestCode(r.result.category) === normalizedRequested);
 
     if (!fullData) {
       return NextResponse.json({ error: 'Result not found' }, { status: 404 });
     }
     
     // We allow mapping or exact match; fallback to stored result.category when session was multi-test ('all')
-    const rawCat = category.toLowerCase();
     const categoryToRender =
       rawCat === 'all' && fullData.result.category
         ? fullData.result.category.toLowerCase()

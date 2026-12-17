@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/app/lib/db';
 import { testResults, testParticipants, users } from '@/db/schema';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
+import { getActiveSessionIdOnly } from '@/app/lib/workspace';
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const scale = parseInt(searchParams.get('scale') ?? '2', 10) as 2 | 3;
+  const activeSessionId = await getActiveSessionIdOnly();
 
   // Categories stored in DB for each scale
   const categories =
@@ -23,7 +25,14 @@ export async function GET(req: NextRequest) {
     .from(testResults)
     .innerJoin(testParticipants, eq(testResults.participantId, testParticipants.id))
     .innerJoin(users, eq(testParticipants.userId, users.id))
-    .where(inArray(testResults.category, categories))
+    .where(
+      activeSessionId
+        ? and(
+            inArray(testResults.category, categories),
+            eq(testParticipants.sessionId, activeSessionId)
+          )
+        : inArray(testResults.category, categories)
+    )
     .orderBy(desc(testResults.createdAt));
 
   const getScore = (reportData: any, testKey: string): number => {

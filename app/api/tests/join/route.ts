@@ -3,16 +3,17 @@ import { db } from '@/app/lib/db';
 import { testSessions, testParticipants, users } from '@/db/schema';
 import { validateSupabaseToken, extractTokenFromHeader } from '@/app/lib/auth';
 import { eq, and } from 'drizzle-orm';
+import { doesSessionAllowTest, resolveSessionTests, TEST_LABEL_MAP } from '@/app/lib/sessionPackages';
 
 export async function POST(req: NextRequest) {
   const token = extractTokenFromHeader(req.headers.get('Authorization'));
-  
+
   if (!token) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const { userId, email, fullName, isValid } = await validateSupabaseToken(token);
-  
+
   if (!isValid || !userId) {
     return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
   }
@@ -26,15 +27,17 @@ export async function POST(req: NextRequest) {
 
     const trimmedCode = accessCode.trim().toUpperCase();
 
-    // 1. Ensure user exists in our local users table (mirrored from Supabase)
-    // In a real app, you might want to sync this on login, but we'll do an upsert here for safety
-    await db.insert(users).values({
-      id: userId,
-      email: email || '',
-      fullName: fullName || 'User',
-    }).onConflictDoNothing();
+    // 1. Ensure user exists in local users table
+    await db
+      .insert(users)
+      .values({
+        id: userId,
+        email: email || '',
+        fullName: fullName || 'User',
+      })
+      .onConflictDoNothing();
 
-    // 2. Find the session
+    // 2. Find the active session
     const session = await db.query.testSessions.findFirst({
       where: and(
         eq(testSessions.accessCode, trimmedCode),
@@ -43,27 +46,30 @@ export async function POST(req: NextRequest) {
     });
 
     if (!session) {
-      return NextResponse.json({ error: 'Kode akses tidak valid atau sesi sudah tidak aktif' }, { status: 404 });
+      return NextResponse.json(
+        { error: 'Kode akses tidak valid atau sesi sudah tidak aktif' },
+        { status: 404 }
+      );
     }
 
-    // 2b. Verify testCategory compatibility
-    if (testCategory && session.testType && session.testType.toLowerCase() !== 'all') {
-      const sType = session.testType.toLowerCase().trim();
-      const cType = String(testCategory).toLowerCase().trim();
-      const isMatch = sType === cType ||
-        (sType === 'tiu' && cType === 'inteligensi_umum') ||
-        (sType === 'inteligensi_umum' && cType === 'tiu') ||
-        (sType === 'cfit' && (cType === 'cfit_skala2' || cType === 'cfit_skala3')) ||
-        (cType === 'cfit' && (sType === 'cfit_skala2' || sType === 'cfit_skala3'));
+    const allowedTests = resolveSessionTests(session);
 
-      if (!isMatch) {
-        return NextResponse.json({
-          error: `Kode akses ini khusus untuk tes ${session.testType.toUpperCase()}, bukan untuk tes ${testCategory.toUpperCase()}.`
-        }, { status: 400 });
+    // 2b. Verify testCategory compatibility against bundle / session
+    if (testCategory && String(testCategory).toLowerCase() !== 'all') {
+      if (!doesSessionAllowTest(session, String(testCategory))) {
+        const allowedNames = allowedTests
+          .map((c) => TEST_LABEL_MAP[c] || c.toUpperCase())
+          .join(', ');
+        return NextResponse.json(
+          {
+            error: `Kode akses ini hanya untuk paket tes: ${allowedNames}. Tidak termasuk tes ${String(testCategory).toUpperCase()}.`,
+          },
+          { status: 400 }
+        );
       }
     }
 
-    // 3. Register or find existing participation
+    // 3. Register or reuse existing participation
     const existingParticipant = await db.query.testParticipants.findFirst({
       where: and(
         eq(testParticipants.sessionId, session.id),
@@ -72,29 +78,44 @@ export async function POST(req: NextRequest) {
     });
 
     if (existingParticipant) {
-      return NextResponse.json({ 
-        message: 'Already joined', 
+      if (personalData && !existingParticipant.personalData) {
+        await db
+          .update(testParticipants)
+          .set({ personalData })
+          .where(eq(testParticipants.id, existingParticipant.id));
+      }
+
+      return NextResponse.json({
+        message: 'Already joined',
         participantId: existingParticipant.id,
+        sessionId: session.id,
         sessionTitle: session.title,
-        testType: session.testType
+        testType: session.testType,
+        packageType: session.packageType || 'SINGLE',
+        allowedTests,
       });
     }
 
-    const [newParticipant] = await db.insert(testParticipants).values({
-      sessionId: session.id,
-      userId: userId,
-      personalData: personalData || null,
-      status: 'joined',
-      startedAt: new Date(),
-    }).returning();
+    const [newParticipant] = await db
+      .insert(testParticipants)
+      .values({
+        sessionId: session.id,
+        userId: userId,
+        personalData: personalData || null,
+        status: 'joined',
+        startedAt: new Date(),
+      })
+      .returning();
 
-    return NextResponse.json({ 
-      message: 'Successfully joined', 
+    return NextResponse.json({
+      message: 'Successfully joined',
       participantId: newParticipant.id,
+      sessionId: session.id,
       sessionTitle: session.title,
-      testType: session.testType
+      testType: session.testType,
+      packageType: session.packageType || 'SINGLE',
+      allowedTests,
     });
-
   } catch (error) {
     console.error('Join Test Error:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

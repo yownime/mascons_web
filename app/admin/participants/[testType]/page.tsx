@@ -1,10 +1,12 @@
 import React from 'react';
 import { db } from '@/app/lib/db';
-import { testParticipants, testSessions, users } from '@/db/schema';
-import { desc, eq } from 'drizzle-orm';
+import { testParticipants, testResults, testSessions, users } from '@/db/schema';
+import { desc, eq, inArray } from 'drizzle-orm';
 import { ChevronLeft, Users as UsersIcon } from 'lucide-react';
 import Link from 'next/link';
 import ParticipantsList from './ParticipantsList';
+import { getActiveWorkspaceSession } from '@/app/lib/workspace';
+import { doesSessionAllowTest, normalizeTestCode } from '@/app/lib/sessionPackages';
 
 const TEST_TITLES: Record<string, string> = {
   cpm: 'CPM (Coloured Progressive Matrices)',
@@ -25,21 +27,78 @@ export default async function TestCategoryPage({ params }: { params: Promise<{ t
   const testType = resolvedParams?.testType || '';
   const testTitle = TEST_TITLES[testType] || (testType ? testType.toUpperCase() : 'Unknown Test');
 
-  const participants = await db
-    .select({
-      id: testParticipants.id,
-      status: testParticipants.status,
-      startedAt: testParticipants.startedAt,
-      personalData: testParticipants.personalData,
-      sessionTitle: testSessions.title,
-      userName: users.fullName,
-      userEmail: users.email,
-    })
-    .from(testParticipants)
-    .innerJoin(testSessions, eq(testParticipants.sessionId, testSessions.id))
-    .innerJoin(users, eq(testParticipants.userId, users.id))
-    .where(eq(testSessions.testType, resolvedParams.testType))
-    .orderBy(desc(testParticipants.id));
+  const { activeSessionId, activeSession } = await getActiveWorkspaceSession();
+
+  const rows = activeSessionId
+    ? await db
+        .select({
+          id: testParticipants.id,
+          status: testParticipants.status,
+          startedAt: testParticipants.startedAt,
+          personalData: testParticipants.personalData,
+          sessionTitle: testSessions.title,
+          sessionTestType: testSessions.testType,
+          sessionAllowedTests: testSessions.allowedTests,
+          userName: users.fullName,
+          userEmail: users.email,
+        })
+        .from(testParticipants)
+        .innerJoin(testSessions, eq(testParticipants.sessionId, testSessions.id))
+        .innerJoin(users, eq(testParticipants.userId, users.id))
+        .where(eq(testParticipants.sessionId, activeSessionId))
+        .orderBy(desc(testParticipants.id))
+    : await db
+        .select({
+          id: testParticipants.id,
+          status: testParticipants.status,
+          startedAt: testParticipants.startedAt,
+          personalData: testParticipants.personalData,
+          sessionTitle: testSessions.title,
+          sessionTestType: testSessions.testType,
+          sessionAllowedTests: testSessions.allowedTests,
+          userName: users.fullName,
+          userEmail: users.email,
+        })
+        .from(testParticipants)
+        .innerJoin(testSessions, eq(testParticipants.sessionId, testSessions.id))
+        .innerJoin(users, eq(testParticipants.userId, users.id))
+        .orderBy(desc(testParticipants.id));
+
+  const filteredRows = rows.filter((r) =>
+    doesSessionAllowTest(
+      { testType: r.sessionTestType, allowedTests: r.sessionAllowedTests },
+      testType
+    )
+  );
+
+  // Check per-test completion from test_results so bundled participants show accurate status for this testType
+  const targetNormalized = normalizeTestCode(testType);
+  const completedParticipantIds = new Set<number>();
+  if (filteredRows.length > 0) {
+    const pIds = filteredRows.map((r) => r.id);
+    const resultRows = await db
+      .select({
+        participantId: testResults.participantId,
+        category: testResults.category,
+      })
+      .from(testResults)
+      .where(inArray(testResults.participantId, pIds));
+
+    for (const rr of resultRows) {
+      if (normalizeTestCode(rr.category) === targetNormalized) {
+        completedParticipantIds.add(rr.participantId);
+      }
+    }
+  }
+
+  const participants = filteredRows.map((r) => ({
+    ...r,
+    status: completedParticipantIds.has(r.id)
+      ? 'completed'
+      : r.status === 'completed'
+        ? 'in_progress'
+        : r.status,
+  }));
 
   return (
     <div className="space-y-6">
@@ -60,6 +119,7 @@ export default async function TestCategoryPage({ params }: { params: Promise<{ t
             Partisipan: {testTitle}
           </h2>
           <p className="text-sm mt-0.5" style={{ color: '#64748b' }}>
+            {activeSession ? `Workspace "${activeSession.title}" · ` : ''}
             Menampilkan <strong style={{ color: '#2563eb' }}>{participants.length}</strong> partisipan terdaftar.
           </p>
         </div>

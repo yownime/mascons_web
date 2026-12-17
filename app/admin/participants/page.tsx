@@ -1,9 +1,11 @@
 import React from 'react';
 import { db } from '@/app/lib/db';
 import { testParticipants, testSessions } from '@/db/schema';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import Link from 'next/link';
 import { Brain, Users, Lightbulb, Activity, Target, Network, ArrowUpRight } from 'lucide-react';
+import { getActiveWorkspaceSession } from '@/app/lib/workspace';
+import { resolveSessionTests } from '@/app/lib/sessionPackages';
 
 const TEST_INFO: Record<string, { title: string; category: string; icon: React.FC<any>; color: string; gradient: string }> = {
   cpm: { title: 'CPM', category: 'Tes IQ', icon: Target, color: '#10b981', gradient: 'linear-gradient(135deg, rgba(16,185,129,0.1), rgba(16,185,129,0.03))' },
@@ -16,38 +18,61 @@ const TEST_INFO: Record<string, { title: string; category: string; icon: React.F
 };
 
 export default async function ParticipantsDashboard() {
-  // Aggregate participant counts per testType
-  const stats = await db
-    .select({
-      testType: testSessions.testType,
-      count: sql<number>`count(${testParticipants.id})`.mapWith(Number),
-    })
-    .from(testParticipants)
-    .innerJoin(testSessions, eq(testParticipants.sessionId, testSessions.id))
-    .groupBy(testSessions.testType);
+  const { activeSessionId, activeSession } = await getActiveWorkspaceSession();
 
-  const countMap = stats.reduce((acc, curr) => {
-    acc[curr.testType] = curr.count;
-    return acc;
-  }, {} as Record<string, number>);
+  const rows = activeSessionId
+    ? await db
+        .select({
+          participantId: testParticipants.id,
+          testType: testSessions.testType,
+          allowedTests: testSessions.allowedTests,
+        })
+        .from(testParticipants)
+        .innerJoin(testSessions, eq(testParticipants.sessionId, testSessions.id))
+        .where(eq(testParticipants.sessionId, activeSessionId))
+    : await db
+        .select({
+          participantId: testParticipants.id,
+          testType: testSessions.testType,
+          allowedTests: testSessions.allowedTests,
+        })
+        .from(testParticipants)
+        .innerJoin(testSessions, eq(testParticipants.sessionId, testSessions.id));
 
-  const totalParticipants = Object.values(countMap).reduce((a, b) => a + b, 0);
+  const countMap: Record<string, number> = {};
+  for (const row of rows) {
+    const testsInSession = resolveSessionTests(row);
+    for (const t of testsInSession) {
+      countMap[t] = (countMap[t] || 0) + 1;
+    }
+  }
+
+  const totalParticipants = rows.length;
+
+  // If a workspace session is active, only display tests included in that session's bundle
+  const allowedInWorkspace = activeSession ? new Set(resolveSessionTests(activeSession)) : null;
+  const visibleEntries = Object.entries(TEST_INFO).filter(
+    ([key]) => !allowedInWorkspace || allowedInWorkspace.has(key)
+  );
 
   return (
     <div className="space-y-6">
       {/* Page Header */}
       <div>
         <h2 className="text-2xl font-extrabold tracking-tight" style={{ color: '#0a1628' }}>
-          Daftar Partisipan
+          Daftar Partisipan {activeSession ? `· ${activeSession.title}` : ''}
         </h2>
         <p className="text-sm mt-1" style={{ color: '#64748b' }}>
-          Pilih kategori tes untuk melihat detail partisipan. Total <strong style={{ color: '#2563eb' }}>{totalParticipants}</strong> partisipan terdaftar.
+          {activeSession
+            ? `Menampilkan partisipan pada sesi "${activeSession.title}" (${activeSession.accessCode}). Total `
+            : 'Pilih kategori tes untuk melihat detail partisipan. Total '}
+          <strong style={{ color: '#2563eb' }}>{totalParticipants}</strong> partisipan terdaftar.
         </p>
       </div>
 
       {/* Test Category Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {Object.entries(TEST_INFO).map(([key, info]) => {
+        {visibleEntries.map(([key, info]) => {
           const Icon = info.icon;
           const count = countMap[key] || 0;
 
@@ -62,7 +87,6 @@ export default async function ParticipantsDashboard() {
                 boxShadow: '0 2px 20px rgba(29,78,216,0.04)',
               }}
             >
-              {/* Hover gradient overlay */}
               <div
                 className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"
                 style={{ background: info.gradient }}

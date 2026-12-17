@@ -21,6 +21,8 @@ export const testSessions = pgTable("test_sessions", {
   title: text("title").notNull(),
   accessCode: varchar("access_code", { length: 20 }).notNull().unique(),
   testType: varchar("test_type", { length: 50 }).notNull().default('cfit'),
+  packageType: varchar("package_type", { length: 50 }).notNull().default('SINGLE'),
+  allowedTests: jsonb("allowed_tests").$type<string[]>(),
   isActive: boolean("is_active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
