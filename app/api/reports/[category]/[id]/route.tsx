@@ -46,8 +46,12 @@ export async function GET(
       return NextResponse.json({ error: 'Result not found' }, { status: 404 });
     }
     
-    // We allow mapping or exact match
-    const categoryToRender = category.toLowerCase();
+    // We allow mapping or exact match; fallback to stored result.category when session was multi-test ('all')
+    const rawCat = category.toLowerCase();
+    const categoryToRender =
+      rawCat === 'all' && fullData.result.category
+        ? fullData.result.category.toLowerCase()
+        : rawCat;
 
     // 3. Select Document Component based on category
     let ReportComponent: React.ReactElement | null = null;
@@ -56,7 +60,17 @@ export async function GET(
 
     switch (categoryToRender) {
       case 'cfit':
-        ReportComponent = <CFITReport data={reportData} user={user} />;
+      case 'cfit_skala2':
+      case 'cfit-skala2':
+      case 'cfit_skala3':
+      case 'cfit-skala3':
+        ReportComponent = (
+          <CFITReport
+            data={reportData}
+            user={user}
+            category={fullData.result.category || categoryToRender}
+          />
+        );
         break;
       case 'kraepelin':
         ReportComponent = <KraepelinReport data={reportData} user={user} />;

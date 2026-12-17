@@ -7,6 +7,7 @@ import { ArrowLeft, FileDown, Users } from 'lucide-react';
 import Link from 'next/link';
 import {
   EPPS_DIMENSION_ORDER,
+  EPPS_PRIORITY_DISPLAY_ORDER,
   EPPS_PRIMARY_DIMENSIONS,
   evaluateEppsProfile,
   extractEppsConsistencyScore,
@@ -114,7 +115,7 @@ export default async function EppsRecapPage() {
               <tr style={{ background: 'rgba(29,78,216,0.02)', borderBottom: '1px solid rgba(29,78,216,0.06)' }}>
                 <th style={{ borderRight: '1px solid rgba(29,78,216,0.04)' }}></th>
                 <th style={{ borderRight: '1px solid rgba(29,78,216,0.04)' }}></th>
-                {EPPS_DIMENSION_ORDER.map((dim) => {
+                {EPPS_PRIORITY_DISPLAY_ORDER.map((dim) => {
                   const isPrimary = EPPS_PRIMARY_DIMENSIONS.has(dim);
                   return (
                     <th

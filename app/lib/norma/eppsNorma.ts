@@ -57,6 +57,25 @@ export const EPPS_DIMENSION_ORDER: EppsDimensionCode[] = [
   'AGG',
 ];
 
+/** Urutan tampilan prioritas: 6 Dimensi Patokan Utama (Merah) di awal, diikuti 9 Dimensi Pendukung */
+export const EPPS_PRIORITY_DISPLAY_ORDER: EppsDimensionCode[] = [
+  'ACH',
+  'ORD',
+  'AFF',
+  'NUR',
+  'CHG',
+  'END',
+  'DEF',
+  'EXH',
+  'AUT',
+  'INT',
+  'SUC',
+  'DOM',
+  'ABA',
+  'HET',
+  'AGG',
+];
+
 /** 6 Dimensi yang ditandai MERAH di tabulasi Excel sebagai patokan utama interpretasi */
 export const EPPS_PRIMARY_DIMENSIONS: ReadonlySet<EppsDimensionCode> = new Set([
   'ACH',
@@ -476,7 +495,7 @@ export function evaluateEppsProfile(
   rawScoresInput: Record<string, number>,
   consistencyScoreInput: number
 ): EppsProfileEvaluation {
-  const dimensions: EppsDimensionEvaluation[] = EPPS_DIMENSION_ORDER.map((code, idx) => {
+  const dimensions: EppsDimensionEvaluation[] = EPPS_PRIORITY_DISPLAY_ORDER.map((code, idx) => {
     const rawScore = Math.max(0, Math.min(28, Math.round(rawScoresInput[code] ?? 0)));
     const tier = getEppsNormaTier(code, rawScore);
     const meta = EPPS_DIMENSION_META[code];

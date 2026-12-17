@@ -1,85 +1,147 @@
 import React from 'react';
 // @ts-ignore
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
+import { evaluateCfitDetail } from '@/app/lib/norma/intelligenceHelper';
 
 const styles = StyleSheet.create({
-  page: { padding: 40, fontFamily: 'Helvetica', backgroundColor: '#ffffff' },
-  header: { marginBottom: 30, borderBottom: 2, borderBottomColor: '#4f46e5', paddingBottom: 10 },
-  title: { fontSize: 24, fontWeight: 'bold', color: '#1e1b4b' },
-  subtitle: { fontSize: 12, color: '#4b5563', marginTop: 4 },
-  section: { marginBottom: 20 },
-  sectionTitle: { fontSize: 14, fontWeight: 'bold', marginBottom: 10, color: '#4f46e5', textTransform: 'uppercase' },
-  tableHeader: { flexDirection: 'row', backgroundColor: '#f3f4f6', padding: 8, borderBottomWidth: 1, borderBottomColor: '#d1d5db' },
-  tableRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: '#e5e7eb', padding: 8, backgroundColor: '#fafafa' },
-  tableCellName: { flex: 2.2, fontSize: 9, color: '#111827', fontWeight: 'bold' },
-  tableCell: { flex: 1, fontSize: 9, color: '#4b5563', textAlign: 'center', fontWeight: 'bold' },
-  tableCellTotal: { flex: 1.2, fontSize: 9, color: '#4f46e5', textAlign: 'center', fontWeight: 'extrabold' },
-  footer: { position: 'absolute', bottom: 40, left: 40, right: 40, textAlign: 'center', fontSize: 8, color: '#9ca3af', borderTopWidth: 1, borderTopColor: '#f3f4f6', paddingTop: 10 }
+  page: { padding: 36, fontFamily: 'Helvetica', backgroundColor: '#ffffff' },
+  header: { marginBottom: 18, borderBottom: 2, borderBottomColor: '#1d4ed8', paddingBottom: 10 },
+  title: { fontSize: 20, fontWeight: 'bold', color: '#0a1628' },
+  subtitle: { fontSize: 10, color: '#475569', marginTop: 4 },
+  summaryBox: {
+    marginBottom: 14,
+    padding: 10,
+    borderRadius: 6,
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+  },
+  summaryTitle: { fontSize: 9, fontWeight: 'bold', color: '#1e3a8a', marginBottom: 3 },
+  summaryText: { fontSize: 8.5, color: '#334155', lineHeight: 1.4 },
+  sectionTitle: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    marginBottom: 8,
+    color: '#1d4ed8',
+    textTransform: 'uppercase',
+  },
+  tableHeader: {
+    flexDirection: 'row',
+    backgroundColor: '#1e3a8a',
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+  },
+  th: { fontSize: 8, fontWeight: 'bold', color: '#ffffff' },
+  tableRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    backgroundColor: '#ffffff',
+  },
+  tableRowAlt: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    backgroundColor: '#f8fafc',
+  },
+  tableTotalRow: {
+    flexDirection: 'row',
+    borderTopWidth: 1.5,
+    borderTopColor: '#1d4ed8',
+    backgroundColor: '#eff6ff',
+    paddingVertical: 7,
+    paddingHorizontal: 6,
+  },
+  colSubtest: { width: '28%', fontSize: 8, color: '#0f172a', fontWeight: 'bold', paddingRight: 4 },
+  colScore: { width: '12%', fontSize: 8, color: '#1d4ed8', textAlign: 'center', fontWeight: 'bold' },
+  colPct: { width: '10%', fontSize: 8, color: '#0f172a', textAlign: 'center', fontWeight: 'bold' },
+  colDur: { width: '10%', fontSize: 8, color: '#475569', textAlign: 'center' },
+  colDesc: { width: '40%', fontSize: 7.5, color: '#334155', lineHeight: 1.35 },
+  footer: {
+    position: 'absolute',
+    bottom: 24,
+    left: 36,
+    right: 36,
+    textAlign: 'center',
+    fontSize: 8,
+    color: '#94a3b8',
+    borderTopWidth: 1,
+    borderTopColor: '#e2e8f0',
+    paddingTop: 8,
+  },
 });
 
-export const CFITReport = ({ data, user }: { data: any, user: any }) => {
-  // Extract scores logic (supporting both mobile reportData and mock breakdown)
-  const getScore = (testKey: string, index: number) => {
-    if (data && data[testKey] && data[testKey].score) {
-      return data[testKey].score.correct || 0;
-    }
-    if (data && Array.isArray(data.breakdown) && data.breakdown[index]) {
-      return data.breakdown[index].correct || 0;
-    }
-    return 0;
-  };
-
-  const test1 = getScore('test_1', 0);
-  const test2 = getScore('test_2', 1);
-  const test3 = getScore('test_3', 2);
-  const test4 = getScore('test_4', 3);
-  const test5 = getScore('test_5', 4);
-  const test6 = getScore('test_6', 5);
-  const test7 = getScore('test_7', 6);
-  const test8 = getScore('test_8', 7);
-  const totalRawScore = test1 + test2 + test3 + test4 + test5 + test6 + test7 + test8;
+export const CFITReport = ({
+  data,
+  user,
+  category = 'CFIT',
+}: {
+  data: any;
+  user: any;
+  category?: string;
+}) => {
+  const evaluation = evaluateCfitDetail(data, category.toUpperCase());
 
   return (
     <Document>
-      <Page size="A4" orientation="landscape" style={styles.page}>
+      <Page size="A4" style={styles.page}>
         <View style={styles.header}>
-          <Text style={styles.title}>Laporan Hasil Tes Individu</Text>
-          <Text style={styles.subtitle}>Kategori: CFIT (Culture Fair Intelligence Test) - 8 Subtes</Text>
+          <Text style={styles.title}>Laporan Hasil Tes CFIT</Text>
+          <Text style={styles.subtitle}>
+            Peserta: {user?.fullName || '-'} · {evaluation.scaleLabel}
+          </Text>
         </View>
-        
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Rekapitulasi Hasil Subtes</Text>
-          
-          <View style={styles.tableHeader}>
-            <Text style={styles.tableCellName}>Nama Partisipan</Text>
-            <Text style={styles.tableCell}>Part 1{'\n'}(12)</Text>
-            <Text style={styles.tableCell}>Part 2{'\n'}(14)</Text>
-            <Text style={styles.tableCell}>Part 3{'\n'}(12)</Text>
-            <Text style={styles.tableCell}>Part 4{'\n'}(8)</Text>
-            <Text style={styles.tableCell}>Part 5{'\n'}(13)</Text>
-            <Text style={styles.tableCell}>Part 6{'\n'}(14)</Text>
-            <Text style={styles.tableCell}>Part 7{'\n'}(13)</Text>
-            <Text style={styles.tableCell}>Part 8{'\n'}(10)</Text>
-            <Text style={styles.tableCellTotal}>Total{'\n'}(Max 96)</Text>
+
+        <View style={styles.summaryBox}>
+          <Text style={styles.summaryTitle}>
+            Ringkasan &amp; Interpretasi Hasil ({evaluation.tier.label})
+          </Text>
+          <Text style={styles.summaryText}>{evaluation.narrative}</Text>
+        </View>
+
+        <Text style={styles.sectionTitle}>Rincian Skor &amp; Penjelasan per Subtes</Text>
+
+        <View style={styles.tableHeader}>
+          <Text style={[styles.th, styles.colSubtest]}>Subtes</Text>
+          <Text style={[styles.th, styles.colScore]}>Skor</Text>
+          <Text style={[styles.th, styles.colPct]}>Akurasi</Text>
+          <Text style={[styles.th, styles.colDur]}>Durasi</Text>
+          <Text style={[styles.th, styles.colDesc]}>Penjelasan Kemampuan</Text>
+        </View>
+
+        {evaluation.subtests.map((sub, idx) => (
+          <View key={sub.key} style={idx % 2 === 0 ? styles.tableRow : styles.tableRowAlt}>
+            <Text style={styles.colSubtest}>
+              {sub.shortName}
+              {sub.isSuspicious ? ' [Flag Merah]' : ''}
+            </Text>
+            <Text style={styles.colScore}>
+              {sub.correct}/{sub.max}
+            </Text>
+            <Text style={styles.colPct}>{sub.pct}%</Text>
+            <Text style={styles.colDur}>
+              {sub.durationSeconds !== undefined ? `${sub.durationSeconds}s` : '-'}
+            </Text>
+            <Text style={styles.colDesc}>{sub.explanation}</Text>
           </View>
-          
-          <View style={styles.tableRow}>
-            <Text style={styles.tableCellName}>{user.fullName}</Text>
-            <Text style={styles.tableCell}>{test1}</Text>
-            <Text style={styles.tableCell}>{test2}</Text>
-            <Text style={styles.tableCell}>{test3}</Text>
-            <Text style={styles.tableCell}>{test4}</Text>
-            <Text style={styles.tableCell}>{test5}</Text>
-            <Text style={styles.tableCell}>{test6}</Text>
-            <Text style={styles.tableCell}>{test7}</Text>
-            <Text style={styles.tableCell}>{test8}</Text>
-            <Text style={styles.tableCellTotal}>{totalRawScore}</Text>
-          </View>
+        ))}
+
+        <View style={styles.tableTotalRow}>
+          <Text style={styles.colSubtest}>TOTAL SKOR MENTAH</Text>
+          <Text style={styles.colScore}>
+            {evaluation.totalCorrect}/{evaluation.maxTotal}
+          </Text>
+          <Text style={styles.colPct}>{evaluation.pct}%</Text>
+          <Text style={styles.colDur}>-</Text>
+          <Text style={styles.colDesc}>Taraf Capaian: {evaluation.tier.label}</Text>
         </View>
 
         <Text style={styles.footer}>
-          Laporan ini dicetak secara otomatis oleh Sistem Mascons. 
-          Rahasia dan hanya untuk pihak yang berkepentingan.
+          Laporan ini dicetak secara otomatis oleh Sistem Mascons. Rahasia dan hanya untuk pihak yang berkepentingan.
         </Text>
       </Page>
     </Document>

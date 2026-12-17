@@ -9,6 +9,8 @@ import ParticipantsList from './ParticipantsList';
 const TEST_TITLES: Record<string, string> = {
   cpm: 'CPM (Coloured Progressive Matrices)',
   cfit: 'CFIT (Culture Fair Intelligence Test)',
+  cfit_skala2: 'CFIT Skala 2 (Test 1–4)',
+  cfit_skala3: 'CFIT Skala 3 (Test 5–8)',
   tiu: 'TIU (Tes Inteligensi Umum)',
   bakum: 'BAKUM (Bakat Umum)',
   epps: 'TEST EPPS (Tes Kepribadian)',
