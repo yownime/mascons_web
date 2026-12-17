@@ -3,9 +3,10 @@ import { db } from '@/app/lib/db';
 import { testResults, testParticipants, users } from '@/db/schema';
 import { desc, eq, inArray, like } from 'drizzle-orm';
 import ExportExcelButton from '@/components/admin/ExportExcelButton';
-import { ArrowLeft, Trash2, FileDown, Users } from 'lucide-react';
+import { ArrowLeft, Trash2, FileDown, Users, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
+import PendingButton from '@/components/ui/PendingButton';
 
 export default async function EppsRecapPage() {
   async function deleteDummyData() {
@@ -107,9 +108,14 @@ export default async function EppsRecapPage() {
         
         <div className="flex gap-3">
           <form action={deleteDummyData}>
-            <button
-              type="submit"
-              className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 hover:-translate-y-0.5"
+            <PendingButton
+              pendingContent={
+                <>
+                  <Loader2 size={15} className="mr-2 animate-spin" />
+                  <span>Menghapus...</span>
+                </>
+              }
+              className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
               style={{
                 background: 'rgba(239,68,68,0.08)',
                 color: '#ef4444',
@@ -118,7 +124,7 @@ export default async function EppsRecapPage() {
             >
               <Trash2 size={15} className="mr-2" />
               Hapus Dummy
-            </button>
+            </PendingButton>
           </form>
           <ExportExcelButton data={processedData} />
         </div>

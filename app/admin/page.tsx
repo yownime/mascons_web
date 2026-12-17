@@ -18,7 +18,9 @@ import {
   Plus,
   ClipboardList,
   ArrowRight,
+  Loader2,
 } from 'lucide-react';
+import PendingButton from '@/components/ui/PendingButton';
 
 export default async function AdminDashboard() {
   // Fetch stats
@@ -352,9 +354,22 @@ export default async function AdminDashboard() {
             </Link>
 
             <form action={seedDatabase}>
-              <button
-                type="submit"
-                className="flex items-center gap-3 p-4 rounded-xl transition-all duration-200 hover:-translate-y-0.5 group w-full text-left"
+              <PendingButton
+                pendingContent={
+                  <>
+                    <div
+                      className="p-2.5 rounded-lg"
+                      style={{ background: 'rgba(245,158,11,0.1)' }}
+                    >
+                      <Loader2 size={16} className="animate-spin" style={{ color: '#f59e0b' }} />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold" style={{ color: '#0a1628' }}>Memproses Seed...</p>
+                      <p className="text-[11px]" style={{ color: '#94a3b8' }}>Menyiapkan data contoh</p>
+                    </div>
+                  </>
+                }
+                className="flex items-center gap-3 p-4 rounded-xl transition-all duration-200 hover:-translate-y-0.5 group w-full text-left cursor-pointer"
                 style={{
                   background: 'linear-gradient(135deg, rgba(245,158,11,0.05), rgba(245,158,11,0.02))',
                   border: '1px solid rgba(245,158,11,0.1)',
@@ -371,7 +386,7 @@ export default async function AdminDashboard() {
                   <p className="text-[11px]" style={{ color: '#94a3b8' }}>Isi database dengan contoh</p>
                 </div>
                 <ArrowUpRight size={14} style={{ color: '#f59e0b' }} className="opacity-0 group-hover:opacity-100 transition-opacity" />
-              </button>
+              </PendingButton>
             </form>
 
             <Link

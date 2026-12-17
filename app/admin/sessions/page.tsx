@@ -3,7 +3,8 @@ import { db } from '@/app/lib/db';
 import { testSessions } from '@/db/schema';
 import { desc } from 'drizzle-orm';
 import { createSession } from './actions';
-import { Plus, Power, Copy, Trash2, ClipboardList, Activity, Search, Filter } from 'lucide-react';
+import { Plus, Power, Copy, Trash2, ClipboardList, Activity, Search, Filter, Loader2 } from 'lucide-react';
+import PendingButton from '@/components/ui/PendingButton';
 
 export default async function SessionsPage() {
   const sessions = await db.query.testSessions.findMany({
@@ -86,9 +87,14 @@ export default async function SessionsPage() {
             <option value="minat_jabatan">Minat Jabatan</option>
             <option value="kraepelin">Kraepelin</option>
           </select>
-          <button 
-            type="submit"
-            className="px-6 py-2.5 rounded-xl font-semibold text-sm text-white transition-all duration-200 hover:-translate-y-0.5 flex items-center gap-2"
+          <PendingButton 
+            pendingContent={
+              <>
+                <Loader2 size={16} className="animate-spin" />
+                <span>Membuat...</span>
+              </>
+            }
+            className="px-6 py-2.5 rounded-xl font-semibold text-sm text-white transition-all duration-200 hover:-translate-y-0.5 flex items-center gap-2 cursor-pointer"
             style={{
               background: 'linear-gradient(135deg, #1d4ed8, #0ea5e9)',
               boxShadow: '0 4px 15px rgba(29,78,216,0.3)',
@@ -96,7 +102,7 @@ export default async function SessionsPage() {
           >
             <Plus size={16} />
             Buat Sesi
-          </button>
+          </PendingButton>
         </form>
       </div>
 

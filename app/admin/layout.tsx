@@ -1,20 +1,12 @@
 import React from 'react';
-import Link from 'next/link';
 import Image from 'next/image';
 import { createClient } from '@/app/lib/supabase';
 import { redirect } from 'next/navigation';
-import { 
-  LayoutDashboard, 
-  ClipboardList, 
-  Users, 
-  FileText, 
-  Compass,
-  LogOut,
-  ChevronRight,
-} from 'lucide-react';
 import { db } from '@/app/lib/db';
 import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
+import AdminSidebarNav from '@/components/admin/AdminSidebarNav';
+import LogoutButton from '@/components/admin/LogoutButton';
 
 export default async function AdminLayout({
   children,
@@ -105,29 +97,12 @@ export default async function AdminLayout({
         <div className="mx-5 mb-2" style={{ height: '1px', background: 'linear-gradient(90deg, transparent, rgba(29,78,216,0.12), transparent)' }} />
 
         {/* Navigation */}
-        <nav className="relative z-10 flex-1 px-4 space-y-1 py-2">
-          <p className="px-3 mb-3 text-[10px] uppercase tracking-[0.18em] font-bold" style={{ color: '#94a3b8' }}>
-            Menu Utama
-          </p>
-          <SidebarItem href="/admin" icon={<LayoutDashboard size={19} />} label="Overview" />
-          <SidebarItem href="/admin/sessions" icon={<ClipboardList size={19} />} label="Sesi Tes" />
-          <SidebarItem href="/admin/participants" icon={<Users size={19} />} label="Partisipan" />
-          <SidebarItem href="/admin/results" icon={<FileText size={19} />} label="Hasil Tes" />
-          <SidebarItem href="/admin/decision-dashboard" icon={<Compass size={19} />} label="Decision Matrix" />
-        </nav>
+        <AdminSidebarNav />
 
         {/* Bottom section */}
         <div className="relative z-10 px-4 pb-6">
           <div className="mb-3" style={{ height: '1px', background: 'linear-gradient(90deg, transparent, rgba(29,78,216,0.1), transparent)' }} />
-          <form action="/api/auth/logout" method="POST" className="w-full">
-            <button
-              type="submit"
-              className="w-full flex items-center justify-center px-4 py-3 text-sm font-bold text-red-600 bg-red-50/80 hover:bg-red-600 hover:text-white border border-red-200/80 hover:border-red-600 rounded-xl transition-all duration-200 shadow-sm hover:shadow-lg hover:shadow-red-500/20 group cursor-pointer"
-            >
-              <LogOut size={18} className="mr-2 text-red-500 group-hover:text-white transition-colors duration-200" />
-              Keluar Akun
-            </button>
-          </form>
+          <LogoutButton />
         </div>
       </aside>
 
@@ -180,25 +155,5 @@ export default async function AdminLayout({
         </div>
       </main>
     </div>
-  );
-}
-
-function SidebarItem({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
-  return (
-    <Link 
-      href={href}
-      className="admin-sidebar-item flex items-center px-4 py-2.5 text-sm font-medium rounded-xl transition-all duration-200 group"
-      style={{ color: '#475569' }}
-    >
-      <span className="mr-3 transition-all duration-200 group-hover:scale-110" style={{ color: '#64748b' }}>
-        {icon}
-      </span>
-      <span className="flex-1 font-semibold">{label}</span>
-      <ChevronRight
-        size={14}
-        className="opacity-0 group-hover:opacity-100 transition-all duration-200 -translate-x-1 group-hover:translate-x-0"
-        style={{ color: '#2563eb' }}
-      />
-    </Link>
   );
 }
