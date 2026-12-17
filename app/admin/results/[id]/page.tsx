@@ -5,6 +5,9 @@ import { eq } from 'drizzle-orm';
 import CertificateViewer from '@/components/admin/CertificateViewer';
 import EppsRadarChart from '@/components/admin/EppsRadarChart';
 import BakumBarChart from '@/components/admin/BakumBarChart';
+import CpmResultChart from '@/components/admin/CpmResultChart';
+import CfitResultChart from '@/components/admin/CfitResultChart';
+import TiuResultChart from '@/components/admin/TiuResultChart';
 import { matchCareerAndMajors } from '@/app/lib/careerMatching';
 import { extractEppsRawScores, extractEppsConsistencyScore } from '@/app/lib/norma/eppsNorma';
 import { notFound } from 'next/navigation';
@@ -137,6 +140,27 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
       {/* Special Visualization: BAKUM Bar Chart */}
       {categoryUpper === 'BAKUM' && (
         <BakumBarChart scores={bakumScores} userName={certificateData.userName} />
+      )}
+
+      {/* Special Visualization: CPM Bar Chart + Table + Penjelasan */}
+      {categoryUpper === 'CPM' && (
+        <CpmResultChart reportData={reportData} userName={certificateData.userName} />
+      )}
+
+      {/* Special Visualization: CFIT Bar Chart + Table + Penjelasan */}
+      {(categoryUpper === 'CFIT' ||
+        categoryUpper === 'CFIT_SKALA2' ||
+        categoryUpper === 'CFIT_SKALA3') && (
+        <CfitResultChart
+          reportData={reportData}
+          categoryUpper={categoryUpper}
+          userName={certificateData.userName}
+        />
+      )}
+
+      {/* Special Visualization: TIU Bar Chart + Table + Penjelasan */}
+      {(categoryUpper === 'TIU' || categoryUpper === 'INTELIGENSI_UMUM') && (
+        <TiuResultChart reportData={reportData} userName={certificateData.userName} />
       )}
 
       {/* Special Visualization: Minat Jabatan Career Recommendations */}
