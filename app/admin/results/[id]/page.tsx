@@ -6,6 +6,7 @@ import CertificateViewer from '@/components/admin/CertificateViewer';
 import EppsRadarChart from '@/components/admin/EppsRadarChart';
 import BakumBarChart from '@/components/admin/BakumBarChart';
 import { matchCareerAndMajors } from '@/app/lib/careerMatching';
+import { extractEppsRawScores, extractEppsConsistencyScore } from '@/app/lib/norma/eppsNorma';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Award, Calendar, Clock, UserCheck, Briefcase, GraduationCap } from 'lucide-react';
 import Link from 'next/link';
@@ -57,21 +58,10 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
   };
 
   // Extract EPPS scores if EPPS
-  const eppsScores: { [dim: string]: number } = {};
-  if (categoryUpper === 'EPPS') {
-    const dimensions = ['ACH', 'DEF', 'ORD', 'EXH', 'AUT', 'AFF', 'INT', 'SUC', 'DOM', 'ABA', 'NUR', 'CHG', 'END', 'HET', 'AGG'];
-    dimensions.forEach((d) => {
-      eppsScores[d] =
-        reportData?.rawScores?.[d] ??
-        reportData?.dimensionScores?.[d]?.total ??
-        reportData?.normaResults?.[d] ??
-        0;
-    });
-  }
+  const eppsScores: { [dim: string]: number } =
+    categoryUpper === 'EPPS' ? extractEppsRawScores(reportData) : {};
   const eppsConsistency =
-    reportData?.consistency?.score ??
-    reportData?.consistency?.consistentPairs ??
-    reportData?.consistencyCheck?.consistentPairs;
+    categoryUpper === 'EPPS' ? extractEppsConsistencyScore(reportData) : undefined;
 
   // Extract BAKUM scores if BAKUM
   const bakumScores = {

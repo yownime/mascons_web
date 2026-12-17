@@ -1,6 +1,11 @@
 'use client';
 
 import React from 'react';
+import {
+  evaluateEppsProfile,
+  EPPS_DIMENSION_ORDER,
+  EPPS_PRIMARY_DIMENSIONS,
+} from '@/app/lib/norma/eppsNorma';
 
 interface EppsRadarChartProps {
   scores: { [dim: string]: number };
@@ -8,43 +13,35 @@ interface EppsRadarChartProps {
   userName?: string;
 }
 
-const DIMENSION_LABELS: { [key: string]: { label: string; desc: string } } = {
-  ACH: { label: 'Achievement', desc: 'Dorongan berprestasi & menyelesaikan tugas sulit' },
-  DEF: { label: 'Deference', desc: 'Kecenderungan menghormati aturan & arahan figur otoritas' },
-  ORD: { label: 'Order', desc: 'Kebutuhan akan keteraturan, rencana kerja rapi, dan sistematis' },
-  EXH: { label: 'Exhibition', desc: 'Dorongan menonjolkan diri, berbicara di depan umum, & pusat perhatian' },
-  AUT: { label: 'Autonomy', desc: 'Keinginan mandiri, bebas dari kekangan, & mengambil keputusan sendiri' },
-  AFF: { label: 'Affiliation', desc: 'Kebutuhan menjalin relasi persahabatan & kehangatan sosial' },
-  INT: { label: 'Intraception', desc: 'Kemampuan menganalisis motif perilaku diri dan orang lain' },
-  SUC: { label: 'Succorance', desc: 'Kebutuhan mencari dukungan moral, simpati, & bantuan sesama' },
-  DOM: { label: 'Dominance', desc: 'Kecenderungan memimpin, mempengaruhi, & mengarahkan kelompok' },
-  ABA: { label: 'Abasement', desc: 'Sikap mengalah, rendah hati, & mengakui kesalahan diri' },
-  NUR: { label: 'Nurturance', desc: 'Dorongan menolong, merawat, bersikap simpatik terhadap orang lain' },
-  CHG: { label: 'Change', desc: 'Menyukai variasi, adaptif terhadap inovasi & tantangan baru' },
-  END: { label: 'Endurance', desc: 'Ketekunan, daya tahan kerja berjam-jam, & tidak mudah menyerah' },
-  HET: { label: 'Heterosexuality', desc: 'Kemudahan berinteraksi secara sehat dan ramah dengan lawan jenis' },
-  AGG: { label: 'Aggression', desc: 'Ketegasan menyatakan kritik, argumen kuat, & membela pendirian' },
-};
+function getKriteriaBadgeStyle(normaScore: number): {
+  bg: string;
+  text: string;
+  border: string;
+} {
+  if (normaScore >= 85) {
+    return { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' };
+  }
+  if (normaScore === 75) {
+    return { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-300' };
+  }
+  if (normaScore === 65) {
+    return { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200' };
+  }
+  return { bg: 'bg-slate-100', text: 'text-slate-600', border: 'border-slate-200' };
+}
 
 export default function EppsRadarChart({ scores, consistencyScore, userName }: EppsRadarChartProps) {
-  const dimensions = [
-    'ACH', 'DEF', 'ORD', 'EXH', 'AUT', 'AFF', 'INT', 'SUC',
-    'DOM', 'ABA', 'NUR', 'CHG', 'END', 'HET', 'AGG',
-  ];
+  const dimensions = EPPS_DIMENSION_ORDER;
+  const evaluation = evaluateEppsProfile(scores, consistencyScore ?? 0);
 
-  const maxVal = 28; // Standard maximum score in EPPS grid
+  const maxVal = 28;
   const size = 380;
   const center = size / 2;
   const radius = center - 55;
-
-  // Compute angles for each of the 15 dimensions
   const totalAxes = dimensions.length;
   const angleStep = (Math.PI * 2) / totalAxes;
-
-  // Generate grid levels (20%, 40%, 60%, 80%, 100%)
   const gridLevels = [0.25, 0.5, 0.75, 1.0];
 
-  // Calculate polygon points for student's score
   const points = dimensions.map((dim, i) => {
     const raw = scores[dim] || 0;
     const normVal = Math.min(Math.max(raw / maxVal, 0), 1);
@@ -55,44 +52,40 @@ export default function EppsRadarChart({ scores, consistencyScore, userName }: E
   });
 
   const polygonPointsStr = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-
-  // Identify top 3 traits
-  const sortedTraits = [...dimensions]
-    .map((d) => ({ dim: d, score: scores[d] || 0 }))
-    .sort((a, b) => b.score - a.score);
-
-  const top3 = sortedTraits.slice(0, 3);
-  const isValid = consistencyScore === undefined || consistencyScore >= 9;
+  const isValid = consistencyScore === undefined || evaluation.consistency.isValid;
+  const primaryDims = evaluation.dimensions.filter((d) => d.isPrimary);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 mb-4 border-b border-slate-100">
+    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 border-b border-slate-100">
         <div>
           <h3 className="text-lg font-bold text-slate-900">
             Profil Kepribadian EPPS {userName ? `· ${userName}` : ''}
           </h3>
           <p className="text-xs text-slate-500">
-            Visualisasi 15 Dimensi Kepribadian & Edwards Personal Preference Schedule
+            Visualisasi &amp; Tabulasi Lengkap 16 Aspek EPPS (15 Dimensi + 16. Konsistensi) sesuai Norma Excel
           </p>
         </div>
         {consistencyScore !== undefined && (
           <div>
             {isValid ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                ✓ Konsistensi: {consistencyScore}/15 (VALID)
+                ✓ Konsistensi: {evaluation.consistency.score}/15 (VALID)
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                ⚠️ Konsistensi: {consistencyScore}/15 (TIDAK VALID)
+                ⚠️ Konsistensi: {evaluation.consistency.score}/15 (TIDAK VALID)
               </span>
             )}
           </div>
         )}
       </div>
 
+      {/* Radar + Interpretasi Utama */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
         {/* Radar SVG */}
-        <div className="lg:col-span-7 flex justify-center">
+        <div className="lg:col-span-6 flex justify-center">
           <svg width={size} height={size} className="overflow-visible select-none max-w-full">
             <defs>
               <linearGradient id="eppsGradient" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -101,7 +94,6 @@ export default function EppsRadarChart({ scores, consistencyScore, userName }: E
               </linearGradient>
             </defs>
 
-            {/* Background concentric polygons */}
             {gridLevels.map((lvl, idx) => {
               const polyPoints = dimensions
                 .map((_, i) => {
@@ -124,17 +116,14 @@ export default function EppsRadarChart({ scores, consistencyScore, userName }: E
               );
             })}
 
-            {/* Axis Lines and Labels */}
             {dimensions.map((dim, i) => {
               const angle = i * angleStep - Math.PI / 2;
               const x2 = center + radius * Math.cos(angle);
               const y2 = center + radius * Math.sin(angle);
-
-              const labelDist = radius + 22;
+              const labelDist = radius + 24;
               const lx = center + labelDist * Math.cos(angle);
               const ly = center + labelDist * Math.sin(angle);
-
-              const isTop = top3.some((t) => t.dim === dim);
+              const isPrimary = EPPS_PRIMARY_DIMENSIONS.has(dim);
 
               return (
                 <g key={dim}>
@@ -144,8 +133,8 @@ export default function EppsRadarChart({ scores, consistencyScore, userName }: E
                     y={ly + 3}
                     textAnchor="middle"
                     fontSize="11"
-                    fontWeight={isTop ? '800' : '600'}
-                    fill={isTop ? '#4338ca' : '#64748b'}
+                    fontWeight={isPrimary ? '800' : '600'}
+                    fill={isPrimary ? '#dc2626' : '#64748b'}
                   >
                     {dim}
                   </text>
@@ -153,7 +142,6 @@ export default function EppsRadarChart({ scores, consistencyScore, userName }: E
               );
             })}
 
-            {/* Data Polygon Fill */}
             <polygon
               points={polygonPointsStr}
               fill="url(#eppsGradient)"
@@ -161,18 +149,17 @@ export default function EppsRadarChart({ scores, consistencyScore, userName }: E
               strokeWidth="2.5"
             />
 
-            {/* Data Points */}
             {points.map((p, i) => {
-              const isTop = top3.some((t) => t.dim === p.dim);
+              const isPrimary = EPPS_PRIMARY_DIMENSIONS.has(p.dim);
               return (
                 <g key={i}>
                   <circle
                     cx={p.x}
                     cy={p.y}
-                    r={isTop ? 5 : 3.5}
-                    fill={isTop ? '#4338ca' : '#ffffff'}
-                    stroke="#4f46e5"
-                    strokeWidth={isTop ? 2.5 : 1.5}
+                    r={isPrimary ? 4.8 : 3.5}
+                    fill={isPrimary ? '#dc2626' : '#ffffff'}
+                    stroke={isPrimary ? '#dc2626' : '#4f46e5'}
+                    strokeWidth={2}
                   />
                   <text
                     x={p.x}
@@ -180,7 +167,7 @@ export default function EppsRadarChart({ scores, consistencyScore, userName }: E
                     textAnchor="middle"
                     fontSize="9"
                     fontWeight="700"
-                    fill="#312e81"
+                    fill={isPrimary ? '#991b1b' : '#312e81'}
                   >
                     {p.raw}
                   </text>
@@ -190,41 +177,188 @@ export default function EppsRadarChart({ scores, consistencyScore, userName }: E
           </svg>
         </div>
 
-        {/* Narrative / Top Strengths Card */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className="rounded-xl p-4 bg-indigo-50/60 border border-indigo-100">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-900 mb-2 flex items-center gap-1.5">
-              <span>🌟</span> Kebutuhan Dominan (Top 3 Needs)
-            </h4>
-            <div className="space-y-2.5">
-              {top3.map((trait, idx) => {
-                const info = DIMENSION_LABELS[trait.dim] || { label: trait.dim, desc: '' };
+        {/* Interpretasi Utama (Patokan 6 Dimensi Merah & Ambang 75/CT) */}
+        <div className="lg:col-span-6 space-y-4">
+          <div className="rounded-2xl p-4 bg-rose-50/70 border border-rose-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-rose-800">
+                Patokan Utama Hasil Interpretasi (6 Aspek Merah · Ambang ≥ 75/CT)
+              </h4>
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white">
+                {evaluation.primaryMet.length}/6 Memenuhi ≥ CT
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
+              {primaryDims.map((d) => {
+                const badge = getKriteriaBadgeStyle(d.normaScore);
                 return (
-                  <div key={trait.dim} className="bg-white p-2.5 rounded-lg border border-indigo-50 shadow-2xs">
+                  <div
+                    key={d.code}
+                    className="bg-white rounded-xl p-2.5 border border-rose-100 shadow-2xs"
+                  >
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-bold text-slate-800">
-                        {idx + 1}. {info.label} ({trait.dim})
-                      </span>
-                      <span className="text-xs font-extrabold px-2 py-0.5 rounded bg-indigo-100 text-indigo-700">
-                        Skor: {trait.score}
+                      <span className="text-xs font-extrabold text-rose-700">{d.code}</span>
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${badge.bg} ${badge.text} ${badge.border}`}
+                      >
+                        {d.kriteriaCode} ({d.normaScore})
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">{info.desc}</p>
+                    <div className="text-[11px] text-slate-500">
+                      Skor: <strong className="text-slate-800">{d.rawScore}</strong> · {d.kriteriaLabel}
+                    </div>
                   </div>
                 );
               })}
             </div>
+
+            <p className="text-xs text-slate-700 leading-relaxed bg-white/80 rounded-xl p-3 border border-rose-100">
+              {evaluation.primaryNarrative}
+            </p>
           </div>
 
-          <div className="rounded-xl p-4 bg-slate-50 border border-slate-200">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-              Catatan Interpretasi Konselor:
+          <div className="rounded-xl p-3.5 bg-slate-50 border border-slate-200 text-xs text-slate-600 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <span className="font-bold text-slate-700">Keterangan Norma Excel:</span>
+            <span><strong>TS</strong> (95): Tinggi Sekali</span>
+            <span><strong>T</strong> (85): Tinggi</span>
+            <span className="text-rose-700 font-bold"><strong>CT</strong> (75): Cukup Tinggi (Patokan)</span>
+            <span><strong>S</strong> (65): Sedang</span>
+            <span><strong>AR</strong> (55): Agak Rendah</span>
+            <span><strong>R</strong> (45): Rendah</span>
+            <span><strong>RS</strong> (35): Rendah Sekali</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabel Lengkap 16 Aspek EPPS */}
+      <div className="pt-2">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <h4 className="text-sm font-extrabold text-slate-900">
+              Hasil Lengkap 16 Aspek EPPS (15 Dimensi + 16. Konsistensi)
             </h4>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              {isValid
-                ? `Hasil tes memiliki konsistensi yang valid (${consistencyScore ?? 15}/15). Profil menunjukkan dorongan kuat pada aspek ${top3.map((t) => DIMENSION_LABELS[t.dim]?.label || t.dim).join(', ')}.`
-                : `PERINGATAN: Konsistensi tes rendah (${consistencyScore}/15). Respon siswa terindikasi kurang cermat atau asal jawab. Disarankan untuk melakukan verifikasi wawancara atau pengulangan tes.`}
+            <p className="text-xs text-slate-500">
+              Dimensi bertanda merah merupakan patokan utama kebutuhan sesuai tabulasi norma Excel.
             </p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <th className="px-3.5 py-3 text-center w-12">No</th>
+                  <th className="px-4 py-3 min-w-[210px]">Dimensi / Aspek</th>
+                  <th className="px-3 py-3 text-center">Skor Mentah</th>
+                  <th className="px-3 py-3 text-center">Norma</th>
+                  <th className="px-4 py-3 text-center min-w-[140px]">Kriteria Hasil</th>
+                  <th className="px-4 py-3 min-w-[300px]">Penjelasan &amp; Interpretasi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {evaluation.dimensions.map((dim) => {
+                  const badge = getKriteriaBadgeStyle(dim.normaScore);
+                  return (
+                    <tr
+                      key={dim.code}
+                      className={
+                        dim.isPrimary
+                          ? 'bg-rose-50/25 hover:bg-rose-50/50 transition-colors'
+                          : 'hover:bg-slate-50/70 transition-colors'
+                      }
+                    >
+                      <td className="px-3.5 py-3 text-center font-bold text-slate-500">
+                        {dim.index}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-md font-extrabold text-[11px] ${
+                              dim.isPrimary
+                                ? 'bg-rose-600 text-white'
+                                : 'bg-indigo-50 text-indigo-700'
+                            }`}
+                          >
+                            {dim.code}
+                          </span>
+                          <span className="font-bold text-slate-900">{dim.name}</span>
+                          {dim.isPrimary && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">
+                              Patokan Utama
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-3 py-3 text-center font-bold text-slate-800">
+                        {dim.rawScore} <span className="text-[10px] text-slate-400 font-normal">/28</span>
+                      </td>
+                      <td className="px-3 py-3 text-center font-extrabold text-slate-800">
+                        {dim.normaScore}
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${badge.bg} ${badge.text} ${badge.border}`}
+                        >
+                          {dim.kriteriaCode} · {dim.kriteriaLabel}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-slate-600 leading-relaxed">
+                        {dim.explanation}
+                      </td>
+                    </tr>
+                  );
+                })}
+
+                {/* Baris 16: Konsistensi */}
+                <tr
+                  className={
+                    evaluation.consistency.isValid
+                      ? 'bg-emerald-50/40 border-t-2 border-slate-200'
+                      : 'bg-rose-50/60 border-t-2 border-rose-200'
+                  }
+                >
+                  <td className="px-3.5 py-3.5 text-center font-extrabold text-slate-700">16</td>
+                  <td className="px-4 py-3.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className={`px-2 py-0.5 rounded-md font-extrabold text-[11px] ${
+                          evaluation.consistency.isValid
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-rose-600 text-white'
+                        }`}
+                      >
+                        CON
+                      </span>
+                      <span className="font-extrabold text-slate-900">
+                        {evaluation.consistency.name}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-3 py-3.5 text-center font-extrabold text-slate-900">
+                    {evaluation.consistency.score}/15
+                  </td>
+                  <td className="px-3 py-3.5 text-center font-bold text-slate-700">
+                    {evaluation.consistency.percentage}%
+                  </td>
+                  <td className="px-4 py-3.5 text-center">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold border ${
+                        evaluation.consistency.isValid
+                          ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                          : 'bg-rose-100 text-rose-800 border-rose-300'
+                      }`}
+                    >
+                      {evaluation.consistency.isValid ? '✓ VALID' : '⚠️ TIDAK VALID'}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3.5 text-slate-700 leading-relaxed font-medium">
+                    {evaluation.consistency.explanation}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>

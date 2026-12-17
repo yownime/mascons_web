@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import type { EppsProfileEvaluation } from '@/app/lib/norma/eppsNorma';
 import { 
   Search, 
   Brain, 
@@ -50,6 +51,7 @@ export interface StudentDecisionData {
     consistencyScore: number;
     isValid: boolean;
     topNeeds: string[];
+    evaluation?: EppsProfileEvaluation;
     resultId?: number;
   };
   bakum?: {
@@ -302,13 +304,23 @@ export default function DecisionMatrixView({ students }: { students: StudentDeci
 
                     {/* Action */}
                     <td className="px-4 py-4 text-center">
-                      <button
-                        onClick={() => setSelectedStudent(s)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white transition-all duration-200 shadow-2xs"
-                      >
-                        <Eye size={13} />
-                        Lihat Profil
-                      </button>
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          onClick={() => setSelectedStudent(s)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white transition-all duration-200 shadow-2xs cursor-pointer"
+                        >
+                          <Eye size={12} />
+                          Profil
+                        </button>
+                        <Link
+                          href={`/admin/psikogram/${s.userId}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white transition-all duration-200 shadow-2xs"
+                          title="Cetak / Export PDF Psikogram Lengkap"
+                        >
+                          <FileDown size={12} />
+                          PDF
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -415,19 +427,40 @@ export default function DecisionMatrixView({ students }: { students: StudentDeci
                       </span>
                     )}
                   </div>
-                  <div className="text-sm font-bold text-purple-900">
-                    {selectedStudent.epps
-                      ? `Top Needs: ${selectedStudent.epps.topNeeds.join(', ') || 'Normal'}`
-                      : 'Belum Dikerjakan'}
+                  <div className="text-xs font-bold text-purple-900">
+                    {selectedStudent.epps?.evaluation ? (
+                      <div className="flex flex-wrap gap-1">
+                        {selectedStudent.epps.evaluation.dimensions
+                          .filter((d) => d.isPrimary)
+                          .map((d) => (
+                            <span
+                              key={d.code}
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                d.meetsRedBenchmark
+                                  ? 'bg-rose-100 text-rose-800 border-rose-200'
+                                  : 'bg-white text-slate-700 border-purple-200'
+                              }`}
+                            >
+                              {d.code}: {d.kriteriaCode} ({d.normaScore})
+                            </span>
+                          ))}
+                      </div>
+                    ) : selectedStudent.epps ? (
+                      `Top Needs: ${selectedStudent.epps.topNeeds.join(', ') || 'Normal'}`
+                    ) : (
+                      'Belum Dikerjakan'
+                    )}
                   </div>
                   <p className="text-[11px] text-slate-600">
-                    {selectedStudent.epps
-                      ? `Konsistensi pengerjaan: ${selectedStudent.epps.consistencyScore}/15. ${
-                          selectedStudent.epps.isValid
-                            ? 'Respon konsisten dan dapat dijadikan acuan profil psikologis.'
-                            : 'PERINGATAN: Konsistensi rendah, hasil terindikasi asal jawab.'
-                        }`
-                      : 'Siswa belum memiliki hasil tes kepribadian EPPS.'}
+                    {selectedStudent.epps?.evaluation
+                      ? selectedStudent.epps.evaluation.primaryNarrative
+                      : selectedStudent.epps
+                        ? `Konsistensi pengerjaan: ${selectedStudent.epps.consistencyScore}/15. ${
+                            selectedStudent.epps.isValid
+                              ? 'Respon konsisten dan dapat dijadikan acuan profil psikologis.'
+                              : 'PERINGATAN: Konsistensi rendah, hasil terindikasi asal jawab.'
+                          }`
+                        : 'Siswa belum memiliki hasil tes kepribadian EPPS.'}
                   </p>
                 </div>
 
@@ -502,10 +535,17 @@ export default function DecisionMatrixView({ students }: { students: StudentDeci
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end">
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+              <Link
+                href={`/admin/psikogram/${selectedStudent.userId}`}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:from-blue-700 hover:to-indigo-700 transition-all shadow-sm active:scale-95"
+              >
+                <FileDown size={14} />
+                Cetak Psikogram Lengkap (PDF)
+              </Link>
               <button
                 onClick={() => setSelectedStudent(null)}
-                className="px-5 py-2.5 rounded-xl font-bold text-xs bg-slate-800 text-white hover:bg-slate-900 transition-colors"
+                className="px-5 py-2.5 rounded-xl font-bold text-xs bg-slate-200 text-slate-700 hover:bg-slate-300 transition-colors cursor-pointer"
               >
                 Tutup
               </button>

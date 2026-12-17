@@ -4,6 +4,11 @@ import { testResults, testParticipants, users } from '@/db/schema';
 import { desc, eq } from 'drizzle-orm';
 import DecisionMatrixView, { StudentDecisionData } from '@/components/admin/DecisionMatrixView';
 import { matchCareerAndMajors } from '@/app/lib/careerMatching';
+import {
+  evaluateEppsProfile,
+  extractEppsConsistencyScore,
+  extractEppsRawScores,
+} from '@/app/lib/norma/eppsNorma';
 import { Compass, Sparkles } from 'lucide-react';
 
 export default async function DecisionDashboardPage() {
@@ -88,29 +93,15 @@ export default async function DecisionDashboardPage() {
 
     // 2. EPPS
     if (cat === 'EPPS') {
-      const consistency =
-        reportData?.consistency?.score ??
-        reportData?.consistency?.consistentPairs ??
-        reportData?.consistencyCheck?.consistentPairs ??
-        0;
-
-      const isValid = consistency >= 9;
-
-      // Extract top needs if available
-      let topNeeds: string[] = [];
-      if (Array.isArray(reportData?.summary?.topNeeds)) {
-        topNeeds = reportData.summary.topNeeds;
-      } else if (reportData?.rawScores) {
-        topNeeds = Object.entries(reportData.rawScores)
-          .sort((a, b) => (b[1] as number) - (a[1] as number))
-          .slice(0, 3)
-          .map((e) => e[0]);
-      }
+      const rawMap = extractEppsRawScores(reportData);
+      const consistency = extractEppsConsistencyScore(reportData);
+      const evaluation = evaluateEppsProfile(rawMap, consistency);
 
       current.epps = {
-        consistencyScore: consistency,
-        isValid,
-        topNeeds,
+        consistencyScore: evaluation.consistency.score,
+        isValid: evaluation.consistency.isValid,
+        topNeeds: evaluation.topNeeds.map((d) => `${d.code} (${d.kriteriaCode})`),
+        evaluation,
         resultId: row.resultId,
       };
     }
