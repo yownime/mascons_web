@@ -43,7 +43,13 @@ export default async function PublicCertificatePage({ params }: { params: Promis
   const getCategoryName = (cat: string) => {
     const c = cat.toUpperCase();
     if (c === 'EPPS') return 'Tes EPPS (Edwards Personal Preference Schedule)';
-    if (c === 'CFIT') return 'Tes CFIT (Culture Fair Intelligence Test)';
+    if (c === 'CFIT' || c === 'CFIT_SKALA2' || c === 'CFIT_SKALA3') {
+      return c === 'CFIT_SKALA2'
+        ? 'Tes CFIT Skala 2 (Culture Fair Intelligence Test)'
+        : c === 'CFIT_SKALA3'
+          ? 'Tes CFIT Skala 3 (Culture Fair Intelligence Test)'
+          : 'Tes CFIT (Culture Fair Intelligence Test)';
+    }
     if (c === 'CPM') return 'Tes CPM (Coloured Progressive Matrices)';
     if (c === 'BAKUM') return 'Tes BAKUM (Bakat Umum)';
     if (c === 'TIU' || c === 'INTELIGENSI_UMUM') return 'Tes TIU (Tes Inteligensi Umum)';

@@ -39,6 +39,8 @@ export async function GET(req: NextRequest) {
       const cat = item.category.toUpperCase();
       let testName = `Tes ${cat}`;
       if (cat === 'CFIT') testName = 'CFIT (Culture Fair Intelligence Test)';
+      else if (cat === 'CFIT_SKALA2') testName = 'CFIT Skala 2 (Culture Fair Intelligence Test)';
+      else if (cat === 'CFIT_SKALA3') testName = 'CFIT Skala 3 (Culture Fair Intelligence Test)';
       else if (cat === 'CPM') testName = 'CPM (Coloured Progressive Matrices)';
       else if (cat === 'BAKUM') testName = 'BAKUM (Bakat Umum)';
       else if (cat === 'EPPS') testName = 'EPPS (Edwards Personal Preference Schedule)';
