@@ -3,8 +3,9 @@ import { db } from '@/app/lib/db';
 import { testSessions } from '@/db/schema';
 import { desc } from 'drizzle-orm';
 import { createSession } from './actions';
-import { Plus, Power, Copy, Trash2, ClipboardList, Activity, Search, Filter, Loader2 } from 'lucide-react';
+import { Plus, ClipboardList, Loader2 } from 'lucide-react';
 import PendingButton from '@/components/ui/PendingButton';
+import SessionRowActions from '@/components/admin/SessionRowActions';
 
 export default async function SessionsPage() {
   const sessions = await db.query.testSessions.findMany({
@@ -198,29 +199,12 @@ export default async function SessionsPage() {
                   </span>
                 </td>
                 <td className="px-6 py-4 text-right">
-                  <div className="flex items-center justify-end gap-1">
-                    <button
-                      title="Salin Kode"
-                      className="p-2 rounded-lg transition-all duration-200 hover:-translate-y-0.5"
-                      style={{ color: '#94a3b8' }}
-                    >
-                      <Copy size={15} />
-                    </button>
-                    <button
-                      title="Toggle Status"
-                      className="p-2 rounded-lg transition-all duration-200 hover:-translate-y-0.5"
-                      style={{ color: '#94a3b8' }}
-                    >
-                      <Power size={15} />
-                    </button>
-                    <button
-                      title="Hapus"
-                      className="p-2 rounded-lg transition-all duration-200 hover:-translate-y-0.5"
-                      style={{ color: '#94a3b8' }}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
+                  <SessionRowActions
+                    sessionId={session.id}
+                    sessionTitle={session.title}
+                    accessCode={session.accessCode}
+                    isActive={session.isActive}
+                  />
                 </td>
               </tr>
             ))}

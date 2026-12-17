@@ -19,6 +19,7 @@ export async function createSession(formData: FormData) {
   });
 
   revalidatePath('/admin/sessions');
+  revalidatePath('/admin');
 }
 
 export async function toggleSessionStatus(id: number, currentStatus: boolean) {
@@ -27,4 +28,12 @@ export async function toggleSessionStatus(id: number, currentStatus: boolean) {
     .where(eq(testSessions.id, id));
   
   revalidatePath('/admin/sessions');
+  revalidatePath('/admin');
+}
+
+export async function deleteSession(id: number) {
+  await db.delete(testSessions).where(eq(testSessions.id, id));
+
+  revalidatePath('/admin/sessions');
+  revalidatePath('/admin');
 }
