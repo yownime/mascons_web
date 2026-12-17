@@ -1,21 +1,12 @@
 import React from 'react';
 import { db } from '@/app/lib/db';
 import { testResults, testParticipants, users } from '@/db/schema';
-import { desc, eq, inArray, like } from 'drizzle-orm';
+import { desc, eq, inArray } from 'drizzle-orm';
 import ExportExcelButton from '@/components/admin/ExportExcelButton';
-import { ArrowLeft, Trash2, FileDown, Lightbulb } from 'lucide-react';
+import { ArrowLeft, FileDown, Lightbulb } from 'lucide-react';
 import Link from 'next/link';
-import { revalidatePath } from 'next/cache';
-import ConfirmActionButton from '@/components/ui/ConfirmActionForm';
 
 export default async function TiuRecapPage() {
-  async function deleteDummyData() {
-    'use server';
-    // Delete all simulated users
-    await db.delete(users).where(like(users.email, 'simulasi%@example.com'));
-    revalidatePath('/admin/results/tiu');
-  }
-
   const results = await db
     .select({
       id: testResults.id,
@@ -84,23 +75,6 @@ export default async function TiuRecapPage() {
         </div>
         
         <div className="flex gap-3">
-          <ConfirmActionButton
-            action={deleteDummyData}
-            modalTitle="Hapus Data Dummy TIU?"
-            modalDescription="Semua data simulasi (simulasi*@example.com) beserta hasil tes TIU terkait akan dihapus secara permanen."
-            confirmText="Ya, Hapus Dummy"
-            cancelText="Batal"
-            variant="danger"
-            className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 hover:-translate-y-0.5"
-            style={{
-              background: 'rgba(239,68,68,0.08)',
-              color: '#ef4444',
-              border: '1px solid rgba(239,68,68,0.15)',
-            }}
-          >
-            <Trash2 size={15} className="mr-2" />
-            Hapus Dummy
-          </ConfirmActionButton>
           <ExportExcelButton data={processedData} />
         </div>
       </div>

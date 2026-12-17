@@ -2,14 +2,12 @@ import React from 'react';
 import Link from 'next/link';
 import { db } from '@/app/lib/db';
 import { testSessions, testParticipants, testResults } from '@/db/schema';
-import { count, eq, desc, sql } from 'drizzle-orm';
-import { seedDatabase } from './actions';
+import { count, eq, desc } from 'drizzle-orm';
 import { 
   Users, 
   Activity, 
   CheckCircle2, 
   Clock,
-  Database,
   ArrowUpRight,
   TrendingUp,
   Zap,
@@ -19,7 +17,6 @@ import {
   ClipboardList,
   ArrowRight,
 } from 'lucide-react';
-import ConfirmActionButton from '@/components/ui/ConfirmActionForm';
 
 export default async function AdminDashboard() {
   // Fetch stats
@@ -351,32 +348,6 @@ export default async function AdminDashboard() {
               </div>
               <ArrowUpRight size={14} style={{ color: '#10b981' }} className="opacity-0 group-hover:opacity-100 transition-opacity" />
             </Link>
-
-            <ConfirmActionButton
-              action={seedDatabase}
-              modalTitle="Seed Data Sampel?"
-              modalDescription="Database akan diisi dengan data contoh (sesi, partisipan, dan hasil tes dummy) untuk keperluan demonstrasi."
-              confirmText="Ya, Seed Data"
-              cancelText="Batal"
-              variant="warning"
-              className="flex items-center gap-3 p-4 rounded-xl transition-all duration-200 hover:-translate-y-0.5 group w-full text-left"
-              style={{
-                background: 'linear-gradient(135deg, rgba(245,158,11,0.05), rgba(245,158,11,0.02))',
-                border: '1px solid rgba(245,158,11,0.1)',
-              }}
-            >
-              <div
-                className="p-2.5 rounded-lg transition-transform duration-200 group-hover:scale-110"
-                style={{ background: 'rgba(245,158,11,0.1)' }}
-              >
-                <Database size={16} style={{ color: '#f59e0b' }} />
-              </div>
-              <div className="flex-1">
-                <p className="text-sm font-semibold" style={{ color: '#0a1628' }}>Seed Data Sampel</p>
-                <p className="text-[11px]" style={{ color: '#94a3b8' }}>Isi database dengan contoh</p>
-              </div>
-              <ArrowUpRight size={14} style={{ color: '#f59e0b' }} className="opacity-0 group-hover:opacity-100 transition-opacity" />
-            </ConfirmActionButton>
 
             <Link
               href="/admin/participants"

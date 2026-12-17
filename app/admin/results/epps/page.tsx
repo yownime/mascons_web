@@ -1,21 +1,19 @@
 import React from 'react';
 import { db } from '@/app/lib/db';
 import { testResults, testParticipants, users } from '@/db/schema';
-import { desc, eq, inArray, like } from 'drizzle-orm';
+import { desc, eq, inArray } from 'drizzle-orm';
 import ExportExcelButton from '@/components/admin/ExportExcelButton';
-import { ArrowLeft, Trash2, FileDown, Users } from 'lucide-react';
+import { ArrowLeft, FileDown, Users } from 'lucide-react';
 import Link from 'next/link';
-import { revalidatePath } from 'next/cache';
-import ConfirmActionButton from '@/components/ui/ConfirmActionForm';
+import {
+  EPPS_DIMENSION_ORDER,
+  EPPS_PRIMARY_DIMENSIONS,
+  evaluateEppsProfile,
+  extractEppsConsistencyScore,
+  extractEppsRawScores,
+} from '@/app/lib/norma/eppsNorma';
 
 export default async function EppsRecapPage() {
-  async function deleteDummyData() {
-    'use server';
-    // Delete all simulated users
-    await db.delete(users).where(like(users.email, 'simulasi%@example.com'));
-    revalidatePath('/admin/results/epps');
-  }
-
   const results = await db
     .select({
       id: testResults.id,
@@ -30,60 +28,30 @@ export default async function EppsRecapPage() {
     .where(inArray(testResults.category, ['EPPS', 'epps']))
     .orderBy(desc(testResults.createdAt));
 
-  // Process data for the table and export
   const processedData = results.map((result) => {
     const reportData = result.reportData as any;
-    
-    // Extract EPPS raw scores. Fallback to 0 if not found.
-    const eppsDimensions = [
-      'ACH', 'DEF', 'ORD', 'EXH', 'AUT', 'AFF', 'INT', 'SUC', 
-      'DOM', 'ABA', 'NUR', 'CHG', 'END', 'HET', 'AGG'
-    ];
-    
-    const epps_scores = eppsDimensions.map(dim => {
-      // First try to get from mobile's exact payload: reportData.rawScores[dim]
-      if (reportData?.rawScores && reportData.rawScores[dim] !== undefined) {
-        return reportData.rawScores[dim];
-      }
-      // Fallback 1: if it's nested in dimensionScores
-      if (reportData?.dimensionScores && reportData.dimensionScores[dim]) {
-        return reportData.dimensionScores[dim].total || 0;
-      }
-      // Fallback 2: for the mockData structure
-      if (reportData?.normaResults && reportData.normaResults[dim] !== undefined) {
-        return reportData.normaResults[dim];
-      }
-      return 0;
-    });
-
-    // Mobile sends: reportData.consistency.consistentPairs
-    // Mock sends: reportData.consistencyCheck.consistentPairs
-    const epps_consistency = reportData?.consistency?.consistentPairs || reportData?.consistencyCheck?.consistentPairs || 0;
-
-    // For IQ and Kraepelin, they might not be in the EPPS result. 
-    // They usually come from other test submissions. 
-    // For now, we will leave them blank or extract if available in personalData/reportData.
-    const iq = ''; 
-    const kraepelin_kecepatan = '';
-    const kraepelin_ketelitian = '';
-    const kraepelin_keajegan = '';
+    const rawMap = extractEppsRawScores(reportData);
+    const epps_consistency = extractEppsConsistencyScore(reportData);
+    const evaluation = evaluateEppsProfile(rawMap, epps_consistency);
+    const epps_scores = EPPS_DIMENSION_ORDER.map((dim) => rawMap[dim] ?? 0);
 
     return {
       id: result.id,
       userName: result.userName,
-      iq,
-      kraepelin_kecepatan,
-      kraepelin_ketelitian,
-      kraepelin_keajegan,
+      iq: '',
+      kraepelin_kecepatan: '',
+      kraepelin_ketelitian: '',
+      kraepelin_keajegan: '',
       epps_scores,
       epps_consistency,
+      evaluation,
     };
   });
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3 mb-2">
             <Link
@@ -102,30 +70,24 @@ export default async function EppsRecapPage() {
             </h2>
           </div>
           <p className="text-sm" style={{ color: '#64748b' }}>
-            Lihat semua hasil tes kepribadian EPPS dan ekspor ke Excel (Format TO 1).
+            Lihat semua hasil tes kepribadian EPPS (15 Dimensi + Konsistensi) sesuai norma Excel dan ekspor ke Excel.
           </p>
         </div>
-        
+
         <div className="flex gap-3">
-          <ConfirmActionButton
-            action={deleteDummyData}
-            modalTitle="Hapus Data Dummy EPPS?"
-            modalDescription="Semua data simulasi (simulasi*@example.com) beserta hasil tes kepribadian EPPS terkait akan dihapus secara permanen."
-            confirmText="Ya, Hapus Dummy"
-            cancelText="Batal"
-            variant="danger"
-            className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 hover:-translate-y-0.5"
-            style={{
-              background: 'rgba(239,68,68,0.08)',
-              color: '#ef4444',
-              border: '1px solid rgba(239,68,68,0.15)',
-            }}
-          >
-            <Trash2 size={15} className="mr-2" />
-            Hapus Dummy
-          </ConfirmActionButton>
           <ExportExcelButton data={processedData} />
         </div>
+      </div>
+
+      {/* Legend Patokan Merah */}
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-xl bg-rose-50/70 border border-rose-200 text-xs text-slate-700">
+        <span className="inline-flex items-center px-2 py-0.5 rounded bg-rose-600 text-white font-bold text-[11px]">
+          Patokan Utama
+        </span>
+        <span>
+          Kolom merah (<strong>ACH, ORD, AFF, NUR, CHG, END</strong>) merupakan aspek utama interpretasi dengan ambang target minimal{' '}
+          <strong className="text-rose-700">75 / CT (Cukup Tinggi)</strong>. Klik ikon detail untuk melihat penjelasan lengkap ke-16 aspek.
+        </span>
       </div>
 
       {/* Table */}
@@ -143,22 +105,33 @@ export default async function EppsRecapPage() {
               <tr style={{ background: 'rgba(29,78,216,0.03)', borderBottom: '1px solid rgba(29,78,216,0.06)' }}>
                 <th className="px-4 py-3.5 text-[11px] font-bold uppercase tracking-wider" style={{ color: '#64748b', borderRight: '1px solid rgba(29,78,216,0.06)' }}>NO</th>
                 <th className="px-4 py-3.5 text-[11px] font-bold uppercase tracking-wider" style={{ color: '#64748b', borderRight: '1px solid rgba(29,78,216,0.06)' }}>NAMA LENGKAP</th>
-                <th className="px-4 py-3.5 text-[11px] font-bold uppercase tracking-wider text-center" colSpan={15} style={{ color: '#2563eb', borderRight: '1px solid rgba(29,78,216,0.06)' }}>EPPS (Skor Mentah)</th>
-                <th className="px-4 py-3.5 text-[11px] font-bold uppercase tracking-wider text-center" style={{ color: '#64748b', borderRight: '1px solid rgba(29,78,216,0.06)' }}>KONSISTENSI</th>
+                <th className="px-4 py-3.5 text-[11px] font-bold uppercase tracking-wider text-center" colSpan={15} style={{ color: '#2563eb', borderRight: '1px solid rgba(29,78,216,0.06)' }}>
+                  EPPS — 15 Dimensi (Skor Mentah &amp; Kriteria Norma)
+                </th>
+                <th className="px-4 py-3.5 text-[11px] font-bold uppercase tracking-wider text-center" style={{ color: '#64748b', borderRight: '1px solid rgba(29,78,216,0.06)' }}>16. KONSISTENSI</th>
                 <th className="px-4 py-3.5 text-[11px] font-bold uppercase tracking-wider text-center" style={{ color: '#64748b' }}>AKSI</th>
               </tr>
               <tr style={{ background: 'rgba(29,78,216,0.02)', borderBottom: '1px solid rgba(29,78,216,0.06)' }}>
                 <th style={{ borderRight: '1px solid rgba(29,78,216,0.04)' }}></th>
                 <th style={{ borderRight: '1px solid rgba(29,78,216,0.04)' }}></th>
-                {['ACH', 'DEF', 'ORD', 'EXH', 'AUT', 'AFF', 'INT', 'SUC', 'DOM', 'ABA', 'NUR', 'CHG', 'END', 'HET', 'AGG'].map(dim => (
-                  <th
-                    key={dim}
-                    className="px-2 py-2 text-[10px] font-bold text-center"
-                    style={{ color: '#6366f1', borderRight: '1px solid rgba(29,78,216,0.04)' }}
-                  >
-                    {dim}
-                  </th>
-                ))}
+                {EPPS_DIMENSION_ORDER.map((dim) => {
+                  const isPrimary = EPPS_PRIMARY_DIMENSIONS.has(dim);
+                  return (
+                    <th
+                      key={dim}
+                      className={`px-2 py-2 text-[10px] font-bold text-center ${
+                        isPrimary ? 'bg-rose-600 text-white' : ''
+                      }`}
+                      style={{
+                        color: isPrimary ? '#ffffff' : '#6366f1',
+                        borderRight: '1px solid rgba(29,78,216,0.04)',
+                      }}
+                      title={isPrimary ? `${dim} (Patokan Utama Merah)` : dim}
+                    >
+                      {dim}
+                    </th>
+                  );
+                })}
                 <th style={{ borderRight: '1px solid rgba(29,78,216,0.04)' }}></th>
                 <th></th>
               </tr>
@@ -183,13 +156,27 @@ export default async function EppsRecapPage() {
                 >
                   <td className="px-4 py-3 text-sm font-medium" style={{ color: '#0a1628', borderRight: '1px solid rgba(29,78,216,0.04)' }}>{index + 1}</td>
                   <td className="px-4 py-3 text-sm font-semibold" style={{ color: '#0a1628', borderRight: '1px solid rgba(29,78,216,0.04)' }}>{item.userName}</td>
-                  {item.epps_scores.map((score, i) => (
+                  {item.evaluation.dimensions.map((dim) => (
                     <td
-                      key={i}
-                      className="px-2 py-3 text-center text-sm"
+                      key={dim.code}
+                      className={`px-2 py-2.5 text-center text-xs ${
+                        dim.isPrimary ? 'bg-rose-50/40' : ''
+                      }`}
                       style={{ color: '#475569', borderRight: '1px solid rgba(29,78,216,0.03)' }}
+                      title={`${dim.name}: Skor ${dim.rawScore}, Norma ${dim.normaScore} (${dim.kriteriaLabel})`}
                     >
-                      {score}
+                      <div className="font-bold text-slate-800">{dim.rawScore}</div>
+                      <div
+                        className={`text-[10px] font-bold ${
+                          dim.meetsRedBenchmark
+                            ? 'text-rose-600'
+                            : dim.normaScore === 65
+                              ? 'text-blue-600'
+                              : 'text-slate-400'
+                        }`}
+                      >
+                        {dim.kriteriaCode}
+                      </div>
                     </td>
                   ))}
                   <td className="px-3 py-3 text-center text-sm font-bold" style={{ borderRight: '1px solid rgba(29,78,216,0.04)' }}>
@@ -204,14 +191,14 @@ export default async function EppsRecapPage() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-center">
-                    <Link 
+                    <Link
                       href={`/admin/results/${item.id}`}
                       className="inline-flex items-center justify-center p-2 rounded-lg transition-all duration-200 hover:-translate-y-0.5"
                       style={{
                         background: 'rgba(29,78,216,0.06)',
                         color: '#2563eb',
                       }}
-                      title="Download Sertifikat"
+                      title="Lihat Detail 16 Aspek & Interpretasi"
                     >
                       <FileDown size={16} />
                     </Link>
