@@ -4,7 +4,7 @@ import { db } from '@/app/lib/db';
 import { users, testSessions, testParticipants, testResults } from '@/db/schema';
 import { revalidatePath } from 'next/cache';
 
-export async function seedDatabase(formData: FormData) {
+export async function seedDatabase(_formData?: FormData) {
   // 1. Create a dummy user
   const userId = "00000000-0000-0000-0000-000000000001";
   await db.insert(users).values({

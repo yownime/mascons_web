@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Eye, Clock, User as UserIcon, X, Calendar, Mail, Fingerprint, Search } from 'lucide-react';
 import { useParams } from 'next/navigation';
 
@@ -18,6 +18,15 @@ export default function ParticipantsList({ participants }: { participants: Parti
   const [selectedParticipant, setSelectedParticipant] = useState<Participant | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const params = useParams();
+
+  useEffect(() => {
+    if (!selectedParticipant) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setSelectedParticipant(null);
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedParticipant]);
 
   const filteredParticipants = participants.filter(p => {
     const pd = p.personalData as any;
@@ -159,16 +168,20 @@ export default function ParticipantsList({ participants }: { participants: Parti
       {/* Modal Detail Data Diri */}
       {selectedParticipant && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 transition-opacity"
-          style={{ background: 'rgba(10,22,40,0.6)', backdropFilter: 'blur(12px)' }}
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setSelectedParticipant(null)}
+          className="fixed inset-0 z-[9998] flex items-center justify-center p-4 transition-opacity"
+          style={{ background: 'rgba(10,22,40,0.58)', backdropFilter: 'blur(10px)' }}
         >
           <div
-            className="w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh] modal-pop-in"
             style={{
               background: '#fff',
               borderRadius: '1.5rem',
-              boxShadow: '0 25px 80px rgba(29,78,216,0.2)',
-              border: '1px solid rgba(29,78,216,0.1)',
+              boxShadow: '0 25px 80px rgba(10,22,40,0.28)',
+              border: '1px solid rgba(29,78,216,0.12)',
             }}
           >
             {/* Modal Header */}
